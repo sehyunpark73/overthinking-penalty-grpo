@@ -12,7 +12,7 @@ mkdir -p "$(dirname "$log_path")"
 trap 'rm -f "$tar_path"; colab stop -s "$session" || true' EXIT
 
 until colab new -s "$session" --gpu "${GPU:-A100}"; do
-    sleep 10
+    sleep 1
 done
 COPYFILE_DISABLE=1 tar -czf "$tar_path" --exclude .git --exclude .venv --exclude __pycache__ --exclude logs .
 colab upload -s "$session" "$tar_path" content/project.tar.gz
