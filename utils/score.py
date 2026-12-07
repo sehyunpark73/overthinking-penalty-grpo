@@ -1,12 +1,12 @@
 import re
 
-ANSWER_PREFIX = "Answer"
+GSM8K_ANSWER_PREFIX = "Answer"
 
 
 def _parse_gsm8k_prediction(
     response: str,
 ) -> float | None:
-    text = re.split(rf"{ANSWER_PREFIX}\s*[:：]", response)[-1]
+    text = re.split(rf"{GSM8K_ANSWER_PREFIX}\s*[:：]", response)[-1]
     numbers = re.findall(r"-?\d+(?:\.\d+)?", text.replace(",", ""))
     if not numbers:
         numbers = re.findall(r"-?\d+(?:\.\d+)?", response.replace(",", ""))
