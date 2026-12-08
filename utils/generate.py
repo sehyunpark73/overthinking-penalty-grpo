@@ -1,11 +1,12 @@
+import os
+
 from vllm import LLM, SamplingParams  # type: ignore
 from vllm.outputs import CompletionOutput, RequestOutput  # type: ignore
 from vllm.tokenizers import TokenizerLike  # type: ignore
 
-from utils.log import log_time
-from utils.model import MODEL_CONFIGS
+from utils.type import Generation
 
-MAX_MODEL_LEN = 40960
+GENERATION_CONFIG = {"Qwen/Qwen3.5-2B": {"sampling": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "presence_penalty": 1.5}, "reasoning_end": "</think>"}}
 
 
 def _split_completion(
@@ -20,53 +21,35 @@ def _split_completion(
     return reasoning_len, tokenizer.decode(token_ids[:reasoning_len], skip_special_tokens=True), tokenizer.decode(token_ids[reasoning_len + 1 :], skip_special_tokens=True)
 
 
-def _split_outputs(
+def _make_generation(
     outputs: list[RequestOutput],
     tokenizer: TokenizerLike,
     model_name: str,
-    prompt_lists: list[list[str]],
-) -> list[dict]:
-    reasoning_end_id = tokenizer.convert_tokens_to_ids(MODEL_CONFIGS[model_name]["reasoning_end"])
-    generations = []
-    start = 0
-    for prompts in prompt_lists:
-        generation = {"reasoning_lens": [], "is_truncateds": [], "reasonings": [], "responses": []}
-        for output in outputs[start : start + len(prompts)]:
-            completion = output.outputs[0]
-            reasoning_len, reasoning, response = _split_completion(completion, tokenizer, reasoning_end_id)
-            generation["reasoning_lens"].append(reasoning_len)
-            generation["is_truncateds"].append(completion.finish_reason == "length")
-            generation["reasonings"].append(reasoning)
-            generation["responses"].append(response)
-        generations.append(generation)
-        start += len(prompts)
-    return generations
-
-
-def _make_chat_inputs(
-    model_name: str,
-    prompt_lists: list[list[str]],
-    prompt_list_seeds: list[int],
-    max_generation_len: int,
-) -> tuple[list[list[dict]], list[SamplingParams]]:
-    messages = []
-    sampling_params = []
-    for prompts, seed in zip(prompt_lists, prompt_list_seeds):
-        for prompt in prompts:
-            messages.append([{"role": "user", "content": prompt}])
-            sampling_params.append(SamplingParams(**MODEL_CONFIGS[model_name]["sampling"], max_tokens=max_generation_len, seed=seed))
-    return messages, sampling_params
+) -> Generation:
+    reasoning_end_id = tokenizer.convert_tokens_to_ids(GENERATION_CONFIG[model_name]["reasoning_end"])
+    generation: Generation = {"reasoning_lens": [], "is_truncateds": [], "reasonings": [], "responses": [], "completion_ids": []}
+    for output in outputs:
+        completion = output.outputs[0]
+        reasoning_len, reasoning, response = _split_completion(completion, tokenizer, reasoning_end_id)
+        generation["reasoning_lens"].append(reasoning_len)
+        generation["is_truncateds"].append(completion.finish_reason == "length")
+        generation["reasonings"].append(reasoning)
+        generation["responses"].append(response)
+        generation["completion_ids"].append(list(completion.token_ids))
+    return generation
 
 
 def generate(
     model_path: str,
     model_name: str,
-    prompt_lists: list[list[str]],
-    prompt_list_seeds: list[int],
+    prompts: list[str],
+    seeds: list[int],
     max_generation_len: int,
-) -> list[dict]:
-    model = LLM(model_path, tokenizer=model_name, dtype="bfloat16", max_model_len=MAX_MODEL_LEN, language_model_only=True)
-    messages, sampling_params = _make_chat_inputs(model_name, prompt_lists, prompt_list_seeds, max_generation_len)
-    with log_time(model_path):
-        outputs = model.chat(messages, sampling_params, use_tqdm=True, chat_template_kwargs={"enable_thinking": True})
-    return _split_outputs(outputs, model.get_tokenizer(), model_name, prompt_lists)
+    max_model_len: int = 40960,
+) -> list[Generation]:
+    os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"
+    vllm = LLM(model_path, tokenizer=model_name, dtype="bfloat16", max_model_len=max_model_len, language_model_only=True)
+    messages = [[{"role": "user", "content": prompt}] for _ in seeds for prompt in prompts]
+    sampling_params = [SamplingParams(**GENERATION_CONFIG[model_name]["sampling"], max_tokens=max_generation_len, seed=seed) for seed in seeds for _ in prompts]
+    outputs = vllm.chat(messages, sampling_params, use_tqdm=True, chat_template_kwargs={"enable_thinking": True})
+    return [_make_generation(outputs[start : start + len(prompts)], vllm.get_tokenizer(), model_name) for start in range(0, len(outputs), len(prompts))]

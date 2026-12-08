@@ -1,10 +1,6 @@
 import torch
-from torch.nn import Linear, Module
+from torch.nn import Linear
 from transformers import AutoModelForImageTextToText, PreTrainedModel
-
-MODEL_CONFIGS = {
-    "Qwen/Qwen3.5-2B": {"sampling": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "presence_penalty": 1.5}, "reasoning_end": "</think>"},
-}
 
 
 def load_model(
@@ -16,7 +12,7 @@ def load_model(
 
 
 def find_linears(
-    module: Module,
+    model: PreTrainedModel,
 ) -> list[Linear]:
-    return [submodule for submodule in module.modules() if isinstance(submodule, Linear)]
-
+    layers = model.model.language_model.layers
+    return [submodule for submodule in layers.modules() if isinstance(submodule, Linear)]
