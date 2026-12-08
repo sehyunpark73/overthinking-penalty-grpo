@@ -5,8 +5,9 @@ from transformers import AutoModelForImageTextToText, PreTrainedModel
 
 def load_model(
     model_name: str,
+    dtype: torch.dtype = torch.bfloat16,
 ) -> PreTrainedModel:
-    model = AutoModelForImageTextToText.from_pretrained(model_name, dtype=torch.bfloat16, device_map="auto")
+    model = AutoModelForImageTextToText.from_pretrained(model_name, dtype=dtype, device_map="auto")
     model.requires_grad_(False)
     return model
 

@@ -1,5 +1,6 @@
 from datasets import load_dataset
 
+GSM8K_NUM_TRAIN_PROBLEMS = 7473
 GSM8K_PROMPT = """Solve this math problem. Give the reasoning steps before giving the final answer on the last line by itself in the format of "Answer:". Do not add anything other than the integer answer after "Answer:".\n\n{question}"""
 
 
