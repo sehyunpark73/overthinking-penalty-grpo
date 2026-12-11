@@ -35,7 +35,7 @@ def main() -> None:
     plot_bars(axes[0], RATIO_CASES, [compute_ratios(result) for result in results], model_hub_paths, "{:.1%}")
     axes[0].set_ylim(0, 1)
     axes[0].yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-    axes[0].set_title(f"정확도 ({len(problems['prompts'])}문제)")
+    axes[0].set_title(f"정확도 ({len(problems['questions'])}문제)")
     axes[0].set_ylabel("문제 비율")
     plot_bars(axes[1], LENGTH_CASES, median_lens, model_hub_paths, "{:.0f}")
     axes[1].set_title(f"reasoning 길이 ({num_length_problems}문제)")

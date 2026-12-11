@@ -5,7 +5,7 @@ import time
 from simple_parsing import parse
 import torch
 
-from utils.dataset import GSM8K_NUM_TEST_PROBLEMS, load_gsm8k
+from utils.dataset import GSM8K_NUM_TEST_PROBLEMS, load_gsm8k, make_gsm8k_prompt
 from utils.format import format_duration
 from utils.generate import generate
 from utils.hub import download_model, extract_model_name, has_result, make_result_hub_path, save_result
@@ -32,7 +32,7 @@ def main() -> None:
         raise ValueError(f"num_problems must be at most {GSM8K_NUM_TEST_PROBLEMS}")
 
     problems = load_gsm8k(is_train=False)
-    prompts = problems["prompts"][: config.num_problems]
+    prompts = [make_gsm8k_prompt(question) for question in problems["questions"][: config.num_problems]]
     answers = problems["answers"][: config.num_problems]
     model_name = extract_model_name(config.model_hub_path)
     model_path = model_name

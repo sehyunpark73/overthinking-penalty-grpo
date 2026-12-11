@@ -13,7 +13,7 @@ from torch.optim import AdamW
 from transformers import AutoTokenizer, PreTrainedModel, PreTrainedTokenizerBase, set_seed
 
 from nvfp4 import quantize_nvfp4
-from utils.dataset import GSM8K_NUM_TRAIN_PROBLEMS, load_gsm8k
+from utils.dataset import GSM8K_NUM_TRAIN_PROBLEMS, load_gsm8k, make_gsm8k_prompt
 from utils.format import format_duration
 from utils.generate import generate_on_policy, load_vllm
 from utils.hub import has_model, make_model_hub_path, save_model
@@ -53,7 +53,7 @@ def _load_problems(
     problems = load_gsm8k()
     problem_indices = list(range(num_problems))
     random.shuffle(problem_indices)
-    prompts, answers = zip(*[(problems["prompts"][index], problems["answers"][index]) for index in problem_indices])
+    prompts, answers = zip(*[(make_gsm8k_prompt(problems["questions"][index]), problems["answers"][index]) for index in problem_indices])
     prompt_ids = [tokenizer.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True, enable_thinking=True, return_tensors="pt")["input_ids"][0] for prompt in prompts]
     return prompt_ids, answers
 

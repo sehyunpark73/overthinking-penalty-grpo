@@ -63,10 +63,10 @@ def compute_lens_around_answer(
 ) -> tuple[list[list[float]], int]:
     before_lens = [[] for _ in results]
     after_lens = [[] for _ in results]
-    for index, (prompt, answer) in enumerate(zip(problems["prompts"], problems["answers"])):
+    for index, (question, answer) in enumerate(zip(problems["questions"], problems["answers"])):
         if not all([result["is_corrects"][index] for result in results]):
             continue
-        if any([float(match.group().replace(",", "")) == answer for match in re.finditer(NUMBER_PATTERN, prompt)]):
+        if any([float(match.group().replace(",", "")) == answer for match in re.finditer(NUMBER_PATTERN, question)]):
             continue
         answer_positions = [_find_answer_position(result["completion_ids"][index], result["reasoning_lens"][index], answer, tokenizer) for result in results]
         if None in answer_positions:
