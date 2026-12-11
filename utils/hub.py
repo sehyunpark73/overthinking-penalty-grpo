@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from huggingface_hub import HfApi, snapshot_download
+from huggingface_hub import HfApi, hf_hub_download, snapshot_download
 from transformers import PreTrainedModel
 
 from utils.type import Result
@@ -63,6 +63,12 @@ def has_result(
     result_hub_path: str,
 ) -> bool:
     return HfApi().file_exists(REPO_NAME, result_hub_path)
+
+
+def load_result(
+    result_hub_path: str,
+) -> Result:
+    return json.loads(Path(hf_hub_download(REPO_NAME, result_hub_path)).read_text())
 
 
 def save_result(
