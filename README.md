@@ -63,6 +63,7 @@
 
 #### GRPO 학습
 > NVFP4 모델에 overthinking 단어 수만큼 penalty를 주고 GRPO로 학습한다.
+
 - GRPO는 answer를 처음 쓴 뒤 reasoning을 일찍 끝낸다.
 - 그래서 overthinking 단어 수와 truncated가 크게 준다.
 - 그러나 truncated 제외 정확도가 크게 떨어진다.
@@ -75,7 +76,7 @@
 $$
 \begin{aligned}&
 R_{i,j} = \begin{cases} 1 - \min(\lambda\,n_{i,j},\ 0.5) & \text{if correct} \\ 0 & \text{otherwise} \end{cases} \\&
-A_{i,j} = R_{i,j} - \operatorname{mean}_j(R_{i,j}) \\&
+A_{i,j} = R_{i,j} - \text{mean}_j(R_{i,j}) \\&
 \mathcal{L} = -\frac{1}{T} \sum_{i}\sum_{j} A_{i,j} \log \pi_\theta(\mathcal{C}_{i,j} \mid \mathcal{P}_i)
 \end{aligned}
 $$
