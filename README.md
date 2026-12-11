@@ -1,8 +1,8 @@
 # overthinking penalty GRPO
 
 ## 배경
-이전 [프로젝트](https://github.com/sehyunpark73/multilingual-reasoning-quantization)를 하며 읽은 [quantized reasoning models ...](https://arxiv.org/abs/2606.00206)에서, 양자화한 reasoning 모델이 overthinking 단어를 더 많이 쓰며 reasoning이 길어진다는 것을 확인했다.
-강화학습 과목의 과제로, overthinking 단어에 penalty를 주면 이를 줄일 수 있는지 GRPO로 확인한다.
+이전 [프로젝트](https://github.com/sehyunpark73/multilingual-reasoning-quantization)에서 읽은 [논문](https://arxiv.org/abs/2606.00206)에서는, 양자화한 reasoning 모델이 overthinking 단어를 더 많이 쓰며 reasoning이 길어진다고 보고했다.
+강화학습 과목의 과제로, overthinking 단어에 penalty를 주면 overthinking 단어와 reasoning 길이를 줄일 수 있는지 GRPO로 확인한다.
 
 ## 실험
 <details><summary>공통 설정</summary>
@@ -10,52 +10,64 @@
 #### 용어
 - BF16은 양자화하지 않은 원래 모델이다.
 - NVFP4는 NVFP4로 양자화한 모델이다.
+- GRPO는 NVFP4를 GRPO로 학습한 모델이다.
+- problem은 GSM8K 샘플 하나(question, answer)다.
+- question은 GSM8K 문제 본문이고, answer는 정답 숫자다.
+- instruction은 풀이 뒤 마지막 줄에 "Answer:"로 답하라는 문장이다.
+- prompt는 instruction 뒤에 question을 붙인 text다.
+- completion은 생성한 token 전체(reasoning, response)다.
 - reasoning은 thinking mode에서 쓴 text다.
 - response는 reasoning 뒤 text다.
+- prediction은 response의 "Answer:" 뒤 숫자다.
+- truncated는 최대 생성 길이에 닿은 completion이다.
+- repeat은 끝에서 200~150번째 글자 50개가 그 앞에 5번 이상 나오는 truncated completion이다.
 - overthinking 단어는 wait, but, however, hmm, wrong, alternatively, maybe, perhaps다.
-- completion은 생성한 token 전체(reasoning, response)다.
-- 잘림은 최대 생성 길이에 닿은 것이다.
+- 단어 빈도는 reasoning 1000 token당 그 단어가 나온 횟수다.
 #### 모델
 - Qwen3.5-2B를 thinking mode로 쓴다.
 - language model layer의 linear weight만 NVFP4로 양자화한다.
 #### 생성
 - vLLM 0.30.0으로, Qwen 권장 설정(temperature 1.0, top-p 0.95, top-k 20, presence penalty 1.5)을 따른다.
-- 평가 최대 생성 길이는 16384다.
+- 최대 생성 길이는 평가 16384, 학습 8192다.
 #### 평가
-- 학습 문제와 겹치지 않는 GSM8K test 1319문제를 zero-shot으로 푼다.
-- response의 "Answer:" 뒤 숫자를 채점한다.
+- GSM8K test 1319 problem을 zero-shot으로, seed 0에서 한 번씩 푼다.
+- prediction이 answer와 같으면 맞힌 것이다.
+- truncated 제외 정확도는 그림의 모든 모델이 truncated 되지 않은 problem에서 잰 정확도다.
+- 늘어난/줄어든 단어와 overthinking 단어 횟수는 기준 모델이 맞히고 비교 모델이 truncated 되지 않은 problem에서 센다.
+- 첫 answer 위치는 answer가 reasoning에 처음 나온 token이다.
+- 첫 answer 위치는 그림의 모든 모델이 맞히고, question에 answer가 없고, reasoning에 answer가 있는 problem에서 찾는다.
+  - question에 answer가 있으면 question을 옮겨 적을 때 위치가 잡힌다.
+- overthinking 단어 위치는 250 token 구간마다, 그 구간을 끝까지 채운 reasoning의 overthinking 단어 빈도 평균이다.
+- reasoning이 50개 미만인 구간은 그리지 않는다.
 #### 학습
-- GSM8K train 앞 800문제를 섞어 학습한다.
-- step마다 8문제를 8번씩 생성하고 한 번 업데이트한다.
-- QAT로, forward는 NVFP4로 양자화한 weight를 쓴다.
-- backward는 양자화하지 않은 원래 weight를 업데이트한다.
-- optimizer는 AdamW(weight decay 0)다.
-- 최대 생성 길이는 8192다.
-- 200문제마다 NVFP4로 양자화한 checkpoint를 저장한다.
+- GSM8K train 앞 800 problem을 섞어 학습하고, 200 problem마다 NVFP4로 양자화한 checkpoint를 저장한다.
+- step마다 problem 8개에 completion을 8개씩 생성하고 한 번 update한다.
+- QAT로, forward는 NVFP4로 양자화한 weight를 쓰고, backward는 양자화하지 않은 원래 weight를 update한다.
+- optimizer는 AdamW, weight decay 0이다.
 </details>
 
 #### NVFP4 reasoning 경향
 > 학습 전에, BF16과 비교해 NVFP4의 reasoning 경향을 확인한다.
-- NVFP4는 BF16보다 정확도가 떨어지고, 잃은 문제는 대부분 잘린 문제다.
-- NVFP4는 overthinking 단어를 더 쓰고, 마무리 단어(answer, final)는 덜 쓴다.
-- NVFP4는 BF16과 비슷한 시점에 정답을 처음 쓰지만, 그 뒤 reasoning이 더 길다.
-- **따라서 NVFP4는 정답을 찾은 뒤에도 확인을 끝내지 못해 잘리는 것일 수 있다.**
-<details><summary>그림 및 설정</summary>
+- NVFP4는 BF16보다 정확도가 떨어진다.
+- 잃은 problem의 completion은 대부분 truncated다.
+- NVFP4는 BF16과 비슷한 시점에 answer를 처음 쓴다.
+- 그러나 그 뒤 reasoning이 더 길다.
+- 그 뒤 reasoning에서 overthinking 단어를 더 자주 쓴다.
+- 마무리 단어 "answer", "final"은 덜 쓴다.
+- **따라서 NVFP4는 answer를 찾은 뒤에도 확인을 끝내지 못해 truncated 되는 것일 수 있다.**
+<details><summary>그림</summary>
 
 ![](figures/Qwen3.5-2B/nvfp4_words.png)
 ![](figures/Qwen3.5-2B/nvfp4_accuracy.png)
-- seed 0만 비교한다.
-- 단어 빈도는 BF16이 맞히고 NVFP4가 잘리지 않은 문제에서 센다.
-- 정답 위치는 둘 다 맞히고 정답 숫자가 문제에 없는 문제에서 찾는다.
-- 정답 위치는 정답 숫자가 reasoning에 처음 나온 token으로 정한다.
 </details>
 
 #### GRPO 학습
 > NVFP4 모델에 overthinking 단어 수만큼 penalty를 주고 GRPO로 학습한다.
-- GRPO는 overthinking 단어를 덜 쓰고, 정답을 쓴 뒤 reasoning이 짧아진다.
-- 그래서 잘림이 크게 준다.
-- 그러나 잘리지 않은 답을 더 틀려, 정확도는 오히려 조금 떨어진다.
-- **따라서 overthinking 단어 penalty는 정답 뒤 확인을 줄이지만, 필요한 확인까지 줄일 수 있다.**
+- GRPO는 answer를 처음 쓴 뒤 reasoning을 일찍 끝낸다.
+- 그래서 overthinking 단어 수와 truncated가 크게 준다.
+- 그러나 truncated 제외 정확도가 크게 떨어진다.
+- 그래서 전체 정확도는 오히려 조금 떨어진다.
+- **따라서 overthinking 단어 penalty는 answer 뒤 확인을 줄이지만, 필요한 확인까지 줄일 수 있다.**
 <details><summary>그림 및 설정</summary>
 
 ![](figures/Qwen3.5-2B/grpo_words.png)
@@ -69,15 +81,19 @@ A_{i,j} = R_{i,j} - \operatorname{mean}_j(R_{i,j}) \\&
 $$
 | 기호 | 뜻 |
 |---|---|
-| $i$ | step의 문제 번호 (1~8) |
-| $j$ | 문제마다 생성 번호 (1~8) |
-| $\mathcal{P}_i$ | 문제 $i$의 prompt token (chat template 적용) |
-| $\mathcal{C}_{i,j}$ | 문제 $i$의 $j$번째 completion token |
+| $i$ | step의 problem 번호 (1~8) |
+| $j$ | problem마다 completion 번호 (1~8) |
+| $\mathcal{P}_i$ | problem $i$의 prompt token (chat template 적용) |
+| $\mathcal{C}_{i,j}$ | problem $i$의 $j$번째 completion token |
 | $n_{i,j}$ | $\mathcal{C}_{i,j}$ reasoning의 overthinking 단어 수 |
 | $\lambda$ | overthinking 단어 하나당 penalty (0.005) |
 | $T$ | step의 전체 completion token 수 |
-- 학습 정확도가 떨어져, 200문제 checkpoint로 평가한다.
-- learning rate 1e-6은 무너져, 1e-7로 줄인다.
-- $\lambda$ 0.01은 단어 50개부터 penalty가 상한 0.5가 된다. 학습 전 NVFP4가 맞힌 답의 29%는 overthinking 단어가 50개 이상이었다. 따라서 0.005로 줄여 상한에 덜 닿도록 한다.
-- advantage를 표준편차로 나누면 8번 생성 모두 맞힌 문제에서 overthinking 단어 수 차이가 정답 여부만큼 크게 반영되어, 정확도보다 단어를 줄이는 쪽으로 학습될 수 있다. 따라서 표준편차로 나누지 않는다.
+- 200 problem checkpoint로 평가한다.
+  - 그 뒤로는 학습 정확도가 대체로 떨어진다.
+- learning rate는 1e-7이다.
+  - 1e-6이면 step 14부터 학습 정확도가 0%가 된다.
+- $\lambda$는 0.005다.
+  - 0.01이면 overthinking 단어 50개부터 penalty가 상한 0.5에 닿는데, 학습 전 NVFP4가 맞힌 completion의 29%가 50개 이상이다.
+- advantage는 표준편차로 나누지 않는다.
+  - 나누면 completion 8개를 모두 맞힌 problem에서도 overthinking 단어 수 차이가 맞힘 여부만큼 크게 반영되어, 정확도보다 단어를 줄이는 쪽으로 학습될 수 있다.
 </details>
