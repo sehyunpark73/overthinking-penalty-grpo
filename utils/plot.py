@@ -1,9 +1,12 @@
 from pathlib import Path
 
+from matplotlib.artist import Artist
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MultipleLocator
 
 from utils.score import OVERTHINKING_WORDS
 
@@ -16,6 +19,10 @@ VALUE_FONTSIZE = 8
 VALUE_OFFSET = 3
 BAR_GAP = 1
 BAR_INCHES = 0.3
+LINE_PANEL_WIDTH = 4.5
+ANSWER_LINESTYLE = "--"
+MAX_WORD_POSITION = 12500
+MAX_POSITION_WORD_RATE = 13
 WORD_BAR_INCHES = 0.12
 WORD_PANEL_WIDTH = 4.5
 WORD_PANEL_HEIGHT = WORD_BAR_INCHES * len(OVERTHINKING_WORDS) * (2 + BAR_GAP)
@@ -119,11 +126,36 @@ def plot_words(
         ax.set_xlabel(xlabel)
 
 
+def plot_word_positions(
+    ax: Axes,
+    all_word_rates: list[list[float]],
+    answer_positions: list[float],
+    model_hub_paths: tuple[str, ...],
+    bin_len: int,
+    tick_interval: int = 1000,
+) -> None:
+    for word_rates, answer_position, model_hub_path in zip(all_word_rates, answer_positions, model_hub_paths):
+        color = MODELS[model_hub_path][1]
+        ax.plot([(bin_index + 0.5) * bin_len for bin_index in range(len(word_rates))], word_rates, color=color)
+        ax.axvline(answer_position, color=color, linestyle=ANSWER_LINESTYLE, linewidth=1)
+    ax.xaxis.set_major_locator(MultipleLocator(tick_interval))
+    ax.set_xlim(0, MAX_WORD_POSITION)
+    ax.set_ylim(0, MAX_POSITION_WORD_RATE)
+
+
 def add_model_legend(
     fig: Figure,
     model_hub_paths: tuple[str, ...],
+    extra_handles: tuple[Artist, ...] = (),
 ) -> None:
-    fig.legend(handles=[Patch(color=MODELS[model_hub_path][1], label=MODELS[model_hub_path][0]) for model_hub_path in model_hub_paths], loc="outside lower center", ncol=len(model_hub_paths))
+    handles = [Patch(color=MODELS[model_hub_path][1], label=MODELS[model_hub_path][0]) for model_hub_path in model_hub_paths]
+    fig.legend(handles=handles + list(extra_handles), loc="outside lower center", ncol=len(handles) + len(extra_handles))
+
+
+def make_answer_handle(
+    label: str,
+) -> Line2D:
+    return Line2D([], [], color="black", linestyle=ANSWER_LINESTYLE, linewidth=1, label=label)
 
 
 def save_figure(

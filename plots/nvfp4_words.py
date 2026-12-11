@@ -5,8 +5,8 @@ from simple_parsing import parse
 
 from utils.dataset import GSM8K_NUM_TEST_PROBLEMS
 from utils.hub import extract_model_hub_path, extract_model_name, load_results
-from utils.plot import WORD_PANEL_HEIGHT, WORD_PANEL_WIDTH, add_model_legend, compute_figure_size, make_title, plot_words, save_figure
 from utils.metric import compute_word_means
+from utils.plot import WORD_PANEL_HEIGHT, WORD_PANEL_WIDTH, add_model_legend, compute_figure_size, make_title, plot_words, save_figure
 
 
 @dataclass
@@ -29,7 +29,7 @@ def main() -> None:
     fig, axes = plt.subplots(1, 3, figsize=compute_figure_size([WORD_PANEL_WIDTH] * 3, WORD_PANEL_HEIGHT), layout="constrained")
     plot_words(axes, [base_word_rates, word_rates], [base_overthinking_word_means, overthinking_word_means], model_hub_paths)
 
-    fig.suptitle(make_title(model_name, f"overthinking 단어 ({len(indices)}문제)"))
+    fig.suptitle(make_title(model_name, f"overthinking 단어 (problem {len(indices)}개)"))
     add_model_legend(fig, model_hub_paths)
     save_figure(fig, model_name, "nvfp4_words")
 

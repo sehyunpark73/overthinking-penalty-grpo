@@ -7,11 +7,10 @@ from transformers import AutoTokenizer
 
 from utils.dataset import load_gsm8k
 from utils.hub import extract_model_hub_path, extract_model_name, load_results
-from utils.plot import add_model_legend, compute_bar_panel_width, compute_figure_size, make_title, plot_bars, save_figure
-from utils.metric import compute_lens_around_answer, compute_ratios
+from utils.metric import WORD_POSITION_BIN_LEN, compute_lens_around_answer, compute_ratios, compute_word_rates_by_position, find_answer_positions
+from utils.plot import LINE_PANEL_WIDTH, add_model_legend, compute_bar_panel_width, compute_figure_size, make_answer_handle, make_title, plot_bars, plot_word_positions, save_figure
 
-RATIO_CASES = ["정확도", "잘림", "안 잘린 답 정확도"]
-LENGTH_CASES = ["정답 처음 등장 전", "정답 처음 등장 뒤"]
+LENGTH_CASES = ["첫 answer 전", "첫 answer 후"]
 
 
 @dataclass
@@ -28,21 +27,29 @@ def main() -> None:
     model_name = extract_model_name(model_hub_paths[0])
     results = load_results(config.result_hub_paths)
     problems = load_gsm8k(is_train=False)
-    median_lens, num_length_problems = compute_lens_around_answer(results, problems, AutoTokenizer.from_pretrained(model_name))
+    indices, all_decodings, all_answer_positions = find_answer_positions(results, problems, AutoTokenizer.from_pretrained(model_name))
+    median_lens = compute_lens_around_answer(results, indices, all_answer_positions)
+    all_word_rates = compute_word_rates_by_position(results, indices, all_decodings)
+    all_ratios, num_not_truncated_problems = compute_ratios(results)
+    ratio_cases = ["정확도", "truncated", "repeat", f"truncated 제외 정확도\n(problem {num_not_truncated_problems}개)"]
 
-    panel_widths = [compute_bar_panel_width(len(RATIO_CASES), len(results)), compute_bar_panel_width(len(LENGTH_CASES), len(results))]
-    fig, axes = plt.subplots(1, 2, figsize=compute_figure_size(panel_widths), width_ratios=panel_widths, layout="constrained")
-    plot_bars(axes[0], RATIO_CASES, [compute_ratios(result) for result in results], model_hub_paths, "{:.1%}")
+    panel_widths = [compute_bar_panel_width(len(ratio_cases), len(results)), compute_bar_panel_width(len(LENGTH_CASES), len(results)), LINE_PANEL_WIDTH]
+    fig, axes = plt.subplots(1, 3, figsize=compute_figure_size(panel_widths), width_ratios=panel_widths, layout="constrained")
+    plot_bars(axes[0], ratio_cases, all_ratios, model_hub_paths, "{:.1%}")
     axes[0].set_ylim(0, 1)
     axes[0].yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-    axes[0].set_title(f"정확도 ({len(problems['questions'])}문제)")
-    axes[0].set_ylabel("문제 비율")
+    axes[0].set_title(f"정확도 (problem {len(problems['questions'])}개)")
+    axes[0].set_ylabel("problem 비율")
     plot_bars(axes[1], LENGTH_CASES, median_lens, model_hub_paths, "{:.0f}")
-    axes[1].set_title(f"reasoning 길이 ({num_length_problems}문제)")
+    axes[1].set_title(f"reasoning 길이 (problem {len(indices)}개)")
     axes[1].set_ylabel("token 수 중앙값")
+    plot_word_positions(axes[2], all_word_rates, [lens[0] for lens in median_lens], model_hub_paths, WORD_POSITION_BIN_LEN)
+    axes[2].set_title(f"overthinking 단어 위치 (problem {len(indices)}개)")
+    axes[2].set_xlabel("reasoning token 위치")
+    axes[2].set_ylabel("1000 token당 단어 수")
 
-    fig.suptitle(make_title(model_name, "정확도와 reasoning 길이"))
-    add_model_legend(fig, model_hub_paths)
+    fig.suptitle(make_title(model_name, "정확도와 reasoning 길이, overthinking 단어 위치"))
+    add_model_legend(fig, model_hub_paths, (make_answer_handle("첫 answer (중앙값)"),))
     save_figure(fig, model_name, "nvfp4_accuracy")
 
 
