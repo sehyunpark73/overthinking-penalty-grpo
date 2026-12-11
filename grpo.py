@@ -19,7 +19,6 @@ from utils.generate import generate_on_policy, load_vllm
 from utils.hub import has_model, make_model_hub_path, save_model
 from utils.model import find_linears, load_model
 from utils.score import WORD_RATE_TOKENS, score_generation
-from utils.tokenize import tokenize_prompt
 from utils.type import Result
 
 
@@ -55,7 +54,7 @@ def _load_problems(
     problem_indices = list(range(num_problems))
     random.shuffle(problem_indices)
     prompts, answers = zip(*[(problems["prompts"][index], problems["answers"][index]) for index in problem_indices])
-    prompt_ids = [tokenize_prompt(tokenizer, prompt) for prompt in prompts]
+    prompt_ids = [tokenizer.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True, enable_thinking=True, return_tensors="pt")["input_ids"][0] for prompt in prompts]
     return prompt_ids, answers
 
 
