@@ -26,11 +26,11 @@ from utils.type import Result
 @dataclass
 class Config:
     model_name: str = "Qwen/Qwen3.5-2B"
-    word_penalty: float = 0.01
+    word_penalty: float = 0.005
     max_word_penalty: float = 0.5
     num_problems: int = 800
     num_problems_per_checkpoint: int = 200
-    learning_rate: float = 1e-6
+    learning_rate: float = 1e-7
     num_problems_per_step: int = 8
     num_completions_per_problem: int = 8
     max_generation_len: int = 8192
@@ -92,7 +92,7 @@ def _compute_advantages(
     group_rewards = torch.tensor(rewards).reshape(-1, num_completions_per_problem)
     means = group_rewards.mean(dim=1, keepdim=True)
     stds = group_rewards.std(dim=1, keepdim=True)
-    advantages = torch.where(stds > min_reward_std, (group_rewards - means) / stds, 0.0)
+    advantages = torch.where(stds > min_reward_std, group_rewards - means, 0.0)
     return advantages.reshape(-1)
 
 
@@ -150,6 +150,7 @@ def main() -> None:
     all_prompt_ids, all_answers = _load_problems(tokenizer, config.num_problems)
     weights = _register_quantize_ste(model)
 
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model.train()
     optimizer = AdamW(weights, lr=config.learning_rate, weight_decay=0)
     num_steps = config.num_problems // config.num_problems_per_step
