@@ -18,7 +18,7 @@ from utils.format import format_duration
 from utils.generate import generate_on_policy, load_vllm
 from utils.hub import has_model, make_model_hub_path, save_model
 from utils.model import find_linears, load_model
-from utils.score import score_generation
+from utils.score import WORD_RATE_TOKENS, score_generation
 from utils.tokenize import tokenize_prompt
 from utils.type import Result
 
@@ -176,7 +176,7 @@ def main() -> None:
         optimizer.step()
         optimizer.zero_grad()
 
-        word_rate = 1000 * sum(result["overthinking_word_counts"]) / sum(result["reasoning_lens"])
+        word_rate = WORD_RATE_TOKENS * sum(result["overthinking_word_counts"]) / sum(result["reasoning_lens"])
         print(f"step {step + 1}/{num_steps} reward {mean(rewards):.3f} accuracy {result['accuracy']:.2%} reasoning len {mean(result['reasoning_lens']):.0f} word rate {word_rate:.2f} time {format_duration(time.perf_counter() - step_start_time)} memory {torch.cuda.max_memory_allocated() / 2**30:.1f}GB")
         torch.cuda.reset_peak_memory_stats()
         if end % config.num_problems_per_checkpoint == 0 or end == config.num_problems:

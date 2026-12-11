@@ -36,6 +36,12 @@ def extract_model_name(
     return "/".join(model_hub_path.split("/")[1:3])
 
 
+def extract_model_hub_path(
+    result_hub_path: str,
+) -> str:
+    return "/".join(result_hub_path.split("/")[1:-1])
+
+
 def has_model(
     model_hub_path: str,
 ) -> bool:
@@ -65,10 +71,10 @@ def has_result(
     return HfApi().file_exists(REPO_NAME, result_hub_path)
 
 
-def load_result(
-    result_hub_path: str,
-) -> Result:
-    return json.loads(Path(hf_hub_download(REPO_NAME, result_hub_path)).read_text())
+def load_results(
+    result_hub_paths: tuple[str, ...],
+) -> list[Result]:
+    return [json.loads(Path(hf_hub_download(REPO_NAME, result_hub_path)).read_text()) for result_hub_path in result_hub_paths]
 
 
 def save_result(
