@@ -14,3 +14,12 @@ class Result(Generation):
     is_corrects: list[bool]
     predictions: list[float | None]
     overthinking_word_counts: list[int]
+
+
+class BranchResult(TypedDict):
+    outcome: str
+    reasoning_source: str
+    problem_index: int
+    bf16_probs: dict[str, float]
+    nvfp4_probs: dict[str, float]
+    same_top_token_ratio: float

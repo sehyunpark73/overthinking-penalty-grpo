@@ -28,3 +28,11 @@ def find_reasoning_end_id(
     tokenizer: PreTrainedTokenizerBase,
 ) -> int:
     return tokenizer.convert_tokens_to_ids(REASONING_END[model_name])
+
+
+def find_word_ids(
+    words: tuple[str, ...],
+    tokenizer: PreTrainedTokenizerBase,
+) -> list[int]:
+    pieces = tokenizer.batch_decode([[token_id] for token_id in range(len(tokenizer))])
+    return [token_id for token_id, piece in enumerate(pieces) if piece.strip(" *\"'(_").lower() in words]

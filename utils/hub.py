@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from huggingface_hub import HfApi, hf_hub_download, snapshot_download
 from transformers import PreTrainedModel
 
-from utils.type import Result
+from utils.type import BranchResult, Result
 
 REPO_NAME = "sehyunpark73/overthinking-penalty-grpo"
 
@@ -46,7 +46,7 @@ def load_results(
 
 
 def save_result(
-    result: Result,
+    result: Result | list[BranchResult],
     result_hub_path: str,
 ) -> None:
     HfApi().create_repo(REPO_NAME, private=False, exist_ok=True)
