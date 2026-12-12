@@ -13,7 +13,8 @@ from utils.score import OVERTHINKING_WORDS
 MODELS = {
     "bf16/Qwen/Qwen3.5-2B": ("BF16", "#a3a29b"),
     "nvfp4/Qwen/Qwen3.5-2B": ("NVFP4", "#eb6834"),
-    "grpo/Qwen/Qwen3.5-2B/word_penalty=0.005,num_problems=200": ("GRPO", "#2a78d6"),
+    "grpo/Qwen/Qwen3.5-2B/word_penalty=0.0,max_generation_len=16384,num_problems=200": ("GRPO\nword_penalty=0", "#9cc3ef"),
+    "grpo/Qwen/Qwen3.5-2B/word_penalty=0.005,max_generation_len=16384,num_problems=200": ("GRPO\nword_penalty=0.005", "#2a78d6"),
 }
 VALUE_FONTSIZE = 8
 VALUE_OFFSET = 3

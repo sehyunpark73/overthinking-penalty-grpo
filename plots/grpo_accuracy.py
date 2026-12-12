@@ -18,7 +18,8 @@ class Config:
     result_hub_paths: tuple[str, ...] = (
         "gsm8k/bf16/Qwen/Qwen3.5-2B/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
         "gsm8k/nvfp4/Qwen/Qwen3.5-2B/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
-        "gsm8k/grpo/Qwen/Qwen3.5-2B/word_penalty=0.005,num_problems=200/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
+        "gsm8k/grpo/Qwen/Qwen3.5-2B/word_penalty=0.0,max_generation_len=16384,num_problems=200/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
+        "gsm8k/grpo/Qwen/Qwen3.5-2B/word_penalty=0.005,max_generation_len=16384,num_problems=200/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
     )
 
 
