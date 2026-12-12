@@ -7,9 +7,10 @@ from transformers import AutoTokenizer
 
 from utils.dataset import load_gsm8k
 from utils.hub import load_results
-from utils.metric import WORD_POSITION_BIN_LEN, compute_lens_around_answer, compute_ratios, compute_word_rates_by_position, find_answer_positions
+from utils.metric import WORD_POSITION_BIN_LEN, compute_median_lens, compute_ratios, compute_word_rates_by_position
 from utils.path import extract_model_hub_path, extract_model_name
 from utils.plot import LINE_PANEL_WIDTH, add_model_legend, compute_bar_panel_width, compute_figure_size, make_answer_handle, make_title, plot_bars, plot_word_positions, save_figure
+from utils.position import find_answer_positions
 
 LENGTH_CASES = ["첫 answer 전", "첫 answer 후"]
 
@@ -29,7 +30,7 @@ def main() -> None:
     results = load_results(config.result_hub_paths)
     problems = load_gsm8k(is_train=False)
     indices, all_decodings, all_answer_positions = find_answer_positions(results, problems, AutoTokenizer.from_pretrained(model_name))
-    median_lens = compute_lens_around_answer(results, indices, all_answer_positions)
+    median_lens = compute_median_lens(results, indices, all_answer_positions)
     all_word_rates = compute_word_rates_by_position(results, indices, all_decodings)
     all_ratios, num_not_truncated_problems = compute_ratios(results)
     ratio_cases = ["정확도", "truncated", "repeat", f"truncated 제외 정확도\n(problem {num_not_truncated_problems}개)"]

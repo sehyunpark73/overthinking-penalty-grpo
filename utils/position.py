@@ -1,0 +1,59 @@
+from bisect import bisect_right
+import re
+
+from transformers import PreTrainedTokenizerBase
+
+from utils.score import OVERTHINKING_WORDS, WORD_PATTERN
+from utils.tokenize import decode_reasoning
+from utils.type import Result
+
+NUMBER_PATTERN = r"(?<![\d.])\d+(?:,\d{3})*(?:\.\d+)?(?!\d)"
+
+
+def has_answer(
+    text: str,
+    answer: int,
+) -> bool:
+    return any([float(match.group().replace(",", "")) == answer for match in re.finditer(NUMBER_PATTERN, text)])
+
+
+def find_answer_position(
+    reasoning: str,
+    token_ends: list[int],
+    answer: int,
+) -> int | None:
+    for match in re.finditer(NUMBER_PATTERN, reasoning):
+        if float(match.group().replace(",", "")) == answer:
+            return bisect_right(token_ends, match.start())
+    return None
+
+
+def find_answer_positions(
+    results: list[Result],
+    problems: dict[str, list],
+    tokenizer: PreTrainedTokenizerBase,
+) -> tuple[list[int], list[list[tuple[str, list[int]]]], list[list[int]]]:
+    indices = []
+    all_decodings = [[] for _ in results]
+    all_answer_positions = [[] for _ in results]
+    for index, (question, answer) in enumerate(zip(problems["questions"], problems["answers"])):
+        if not all([result["is_corrects"][index] for result in results]):
+            continue
+        if has_answer(question, answer):
+            continue
+        decodings = [decode_reasoning(result["completion_ids"][index], result["reasoning_lens"][index], tokenizer) for result in results]
+        answer_positions = [find_answer_position(reasoning, token_ends, answer) for reasoning, token_ends in decodings]
+        if None in answer_positions:
+            continue
+        indices.append(index)
+        for result_index, (decoding, answer_position) in enumerate(zip(decodings, answer_positions)):
+            all_decodings[result_index].append(decoding)
+            all_answer_positions[result_index].append(answer_position)
+    return indices, all_decodings, all_answer_positions
+
+
+def find_word_positions(
+    reasoning: str,
+    token_ends: list[int],
+) -> list[int]:
+    return [bisect_right(token_ends, match.start()) for match in re.finditer(WORD_PATTERN, reasoning.lower()) if match.group() in OVERTHINKING_WORDS]

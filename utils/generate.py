@@ -90,13 +90,13 @@ def generate(
 def generate_on_policy(
     vllm: LLM,
     model: PreTrainedModel,
-    prompt_ids: list[Tensor],
+    all_prompt_ids: list[Tensor],
     max_generation_len: int,
 ) -> Generation:
     vllm.wake_up()
     vllm.collective_rpc("reload_weights", kwargs={"weights_iterator": _make_quantized_weights(model)})
     vllm.reset_prefix_cache()
-    token_prompts = [{"prompt_token_ids": ids.tolist()} for ids in prompt_ids]
+    token_prompts = [{"prompt_token_ids": prompt_ids.tolist()} for prompt_ids in all_prompt_ids]
     sampling_params = SamplingParams(**GENERATION_CONFIG[model.name_or_path]["sampling"], max_tokens=max_generation_len)
     outputs = vllm.generate(token_prompts, sampling_params, use_tqdm=False)
     vllm.sleep(level=VLLM_SLEEP_LEVEL)
