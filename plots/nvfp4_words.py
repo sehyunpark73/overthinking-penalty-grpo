@@ -4,8 +4,9 @@ import matplotlib.pyplot as plt
 from simple_parsing import parse
 
 from utils.dataset import GSM8K_NUM_TEST_PROBLEMS
-from utils.hub import extract_model_hub_path, extract_model_name, load_results
+from utils.hub import load_results
 from utils.metric import compute_word_means
+from utils.path import extract_model_hub_path, extract_model_name
 from utils.plot import WORD_PANEL_HEIGHT, WORD_PANEL_WIDTH, add_model_legend, compute_figure_size, make_title, plot_words, save_figure
 
 

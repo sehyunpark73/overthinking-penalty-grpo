@@ -8,7 +8,8 @@ import torch
 from utils.dataset import GSM8K_NUM_TEST_PROBLEMS, load_gsm8k, make_gsm8k_prompt
 from utils.format import format_duration
 from utils.generate import generate
-from utils.hub import download_model, extract_model_name, has_result, make_result_hub_path, save_result
+from utils.hub import download_model, has_result, save_result
+from utils.path import extract_model_name, make_result_hub_path
 from utils.score import score_generation
 
 

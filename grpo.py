@@ -16,8 +16,9 @@ from nvfp4 import quantize_nvfp4
 from utils.dataset import GSM8K_NUM_TRAIN_PROBLEMS, load_gsm8k, make_gsm8k_prompt
 from utils.format import format_duration
 from utils.generate import generate_on_policy, load_vllm
-from utils.hub import has_model, make_model_hub_path, save_model
+from utils.hub import has_model, save_model
 from utils.model import find_linears, load_model
+from utils.path import make_model_hub_path
 from utils.score import WORD_RATE_TOKENS, score_generation
 from utils.type import Result
 

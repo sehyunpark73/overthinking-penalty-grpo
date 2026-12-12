@@ -4,8 +4,9 @@ from simple_parsing import parse
 import torch
 from torch import Tensor
 
-from utils.hub import has_model, make_model_hub_path, save_model
+from utils.hub import has_model, save_model
 from utils.model import find_linears, load_model
+from utils.path import make_model_hub_path
 
 NVFP4_GROUP_SIZE = 16
 MIN_SCALE = 2**-125
