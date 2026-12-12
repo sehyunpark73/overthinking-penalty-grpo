@@ -1,5 +1,4 @@
 from bisect import bisect_right
-from collections import Counter
 import re
 from statistics import mean, median
 
@@ -9,7 +8,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import MultipleLocator, PercentFormatter
 from transformers import AutoTokenizer, PreTrainedTokenizerBase
 
-from figures.plot import BAR_GAP, MODEL_STYLE, VALUE_FONTSIZE, VALUE_OFFSET, add_model_legend, compute_figure_size, make_title, save_figure
+from figures.plot import MODEL_STYLE, RESULT_HUB_PATHS, VALUE_FONTSIZE, VALUE_OFFSET, add_model_legend, save_figure
 from utils.dataset import load_gsm8k
 from utils.model import extract_model_name
 from utils.position import decode_reasoning, find_answer_position, has_answer
@@ -17,124 +16,73 @@ from utils.result import extract_model_hub_path, load_results
 from utils.score import OVERTHINKING_WORDS, WORD_PATTERN
 from utils.type import Problems, Result
 
-FIGURE_CONFIG = {
-    "nvfp4_accuracy": (
-        "gsm8k/bf16/Qwen/Qwen3.5-2B/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
-        "gsm8k/nvfp4/Qwen/Qwen3.5-2B/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
-    ),
-    "grpo_accuracy": (
-        "gsm8k/bf16/Qwen/Qwen3.5-2B/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
-        "gsm8k/nvfp4/Qwen/Qwen3.5-2B/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
-        "gsm8k/grpo/Qwen/Qwen3.5-2B/word_penalty=0.0,max_generation_len=16384,num_problems=200/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
-        "gsm8k/grpo/Qwen/Qwen3.5-2B/word_penalty=0.005,max_generation_len=16384,num_problems=200/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
-    ),
-}
-LENGTH_CASES = ["첫 answer 전", "첫 answer 후"]
 WORD_POSITION_BIN_LEN = 250
-BAR_WIDTH = 0.3
-BAR_VALUE_MARGIN = 0.1
-LINE_PANEL_WIDTH = 4.5
-ANSWER_LINESTYLE = "--"
-MAX_WORD_POSITION = 12500
-MAX_POSITION_WORD_RATE = 13
 
 
-def _find_answer_positions(
-    results: list[Result],
-    problems: Problems,
-    tokenizer: PreTrainedTokenizerBase,
-) -> tuple[list[int], list[list[tuple[str, list[int]]]], list[list[int]]]:
-    problem_indices = []
-    all_decodings = [[] for _ in results]
-    all_answer_positions = [[] for _ in results]
-    for problem_index, (question, answer) in enumerate(zip(problems["questions"], problems["answers"])):
-        if not all([result["is_corrects"][problem_index] for result in results]):
-            continue
-        if has_answer(question, answer):
-            continue
-        decodings = [decode_reasoning(result["completion_ids"][problem_index], result["reasoning_lens"][problem_index], tokenizer) for result in results]
-        answer_positions = [find_answer_position(reasoning, token_end_offsets, answer) for reasoning, token_end_offsets in decodings]
-        if None in answer_positions:
-            continue
-        problem_indices.append(problem_index)
-        for result_index, (decoding, answer_position) in enumerate(zip(decodings, answer_positions)):
-            all_decodings[result_index].append(decoding)
-            all_answer_positions[result_index].append(answer_position)
-    return problem_indices, all_decodings, all_answer_positions
-
-
-def _find_word_positions(
-    reasoning: str,
-    token_end_offsets: list[int],
-) -> list[int]:
-    return [bisect_right(token_end_offsets, match.start()) for match in re.finditer(WORD_PATTERN, reasoning.lower()) if match.group() in OVERTHINKING_WORDS]
-
-
-def _compute_ratios(
-    results: list[Result],
+def _has_repeat(
+    text: str,
     tail_len: int = 200,
     pattern_len: int = 50,
     min_repeat_count: int = 5,
-) -> tuple[list[list[float]], int]:
-    not_truncated_problem_indices = []
-    for problem_index in range(len(results[0]["is_truncateds"])):
-        if not any([result["is_truncateds"][problem_index] for result in results]):
-            not_truncated_problem_indices.append(problem_index)
-    all_ratios = []
-    for result in results:
-        is_corrects = result["is_corrects"]
-        is_truncateds = result["is_truncateds"]
-        is_repeats = []
-        for is_truncated, reasoning, response in zip(is_truncateds, result["reasonings"], result["responses"]):
-            text = reasoning
-            if response is not None:
-                text = response
-            repeat_count = text[:-tail_len].count(text[-tail_len : -tail_len + pattern_len])
-            is_repeats.append(is_truncated and repeat_count >= min_repeat_count)
-        not_truncated_corrects = [is_corrects[problem_index] for problem_index in not_truncated_problem_indices]
-        all_ratios.append([sum(is_corrects) / len(is_corrects), sum(is_truncateds) / len(is_truncateds), sum(is_repeats) / len(is_repeats), sum(not_truncated_corrects) / len(not_truncated_corrects)])
-    return all_ratios, len(not_truncated_problem_indices)
+) -> bool:
+    return text[:-tail_len].count(text[-tail_len : -tail_len + pattern_len]) >= min_repeat_count
 
 
-def _compute_median_lens_around_answer(
+def _compute_ratios(
+    result: Result,
+    not_truncated_problem_indices: list[int],
+) -> list[float]:
+    num_problems = len(result["is_corrects"])
+    num_repeats = 0
+    for is_truncated, reasoning, response in zip(result["is_truncateds"], result["reasonings"], result["responses"]):
+        text = reasoning if response is None else response
+        if is_truncated and _has_repeat(text):
+            num_repeats += 1
+    num_not_truncated_corrects = sum([result["is_corrects"][problem_index] for problem_index in not_truncated_problem_indices])
+    return [sum(result["is_corrects"]) / num_problems, sum(result["is_truncateds"]) / num_problems, num_repeats / num_problems, num_not_truncated_corrects / len(not_truncated_problem_indices)]
+
+
+def _find_answered_problems(
     results: list[Result],
-    problem_indices: list[int],
-    all_answer_positions: list[list[int]],
-) -> list[list[float]]:
-    median_lens = []
-    for result, answer_positions in zip(results, all_answer_positions):
-        after_lens = [result["reasoning_lens"][problem_index] - answer_position for problem_index, answer_position in zip(problem_indices, answer_positions)]
-        median_lens.append([median(answer_positions), median(after_lens)])
-    return median_lens
+    problems: Problems,
+) -> list[int]:
+    problem_indices = []
+    for problem_index, (question, answer) in enumerate(zip(problems["questions"], problems["answers"])):
+        if has_answer(question, answer):
+            continue
+        if all([result["is_corrects"][problem_index] and has_answer(result["reasonings"][problem_index], answer) for result in results]):
+            problem_indices.append(problem_index)
+    return problem_indices
 
 
-def _compute_word_rates_by_position(
-    results: list[Result],
+def _find_answer_and_word_positions(
+    result: Result,
     problem_indices: list[int],
-    all_decodings: list[list[tuple[str, list[int]]]],
+    answers: list[int],
+    tokenizer: PreTrainedTokenizerBase,
+) -> tuple[list[int], list[list[int]]]:
+    answer_positions = []
+    all_word_positions = []
+    for problem_index in problem_indices:
+        reasoning, token_end_offsets = decode_reasoning(result["completion_ids"][problem_index], result["reasoning_lens"][problem_index], tokenizer)
+        answer_positions.append(find_answer_position(reasoning, token_end_offsets, answers[problem_index]))
+        all_word_positions.append([bisect_right(token_end_offsets, match.start()) for match in re.finditer(WORD_PATTERN, reasoning.lower()) if match.group() in OVERTHINKING_WORDS])
+    return answer_positions, all_word_positions
+
+
+def _compute_bin_word_rates(
+    reasoning_lens: list[int],
+    all_word_positions: list[list[int]],
     min_num_reasonings: int = 50,
-) -> list[list[float]]:
-    all_word_rates = []
-    for result, decodings in zip(results, all_decodings):
-        reasoning_lens = [result["reasoning_lens"][problem_index] for problem_index in problem_indices]
-        all_bin_word_counts = [Counter([position // WORD_POSITION_BIN_LEN for position in _find_word_positions(reasoning, token_end_offsets)]) for reasoning, token_end_offsets in decodings]
-        word_rates = []
-        bin_index = 0
-        while True:
-            bin_word_counts = [word_counts[bin_index] for word_counts, reasoning_len in zip(all_bin_word_counts, reasoning_lens) if reasoning_len >= (bin_index + 1) * WORD_POSITION_BIN_LEN]
-            if len(bin_word_counts) < min_num_reasonings:
-                break
-            word_rates.append(mean(bin_word_counts) / WORD_POSITION_BIN_LEN * 1000)
-            bin_index += 1
-        all_word_rates.append(word_rates)
-    return all_word_rates
-
-
-def _compute_bar_panel_width(
-    num_cases: int,
-    num_models: int,
-) -> float:
-    return BAR_WIDTH * num_cases * (num_models + BAR_GAP)
+) -> list[float]:
+    bin_word_rates = []
+    for start in range(0, max(reasoning_lens), WORD_POSITION_BIN_LEN):
+        end = start + WORD_POSITION_BIN_LEN
+        word_counts = [sum([start <= position < end for position in word_positions]) for word_positions, reasoning_len in zip(all_word_positions, reasoning_lens) if reasoning_len >= end]
+        if len(word_counts) < min_num_reasonings:
+            break
+        bin_word_rates.append(mean(word_counts) / WORD_POSITION_BIN_LEN * 1000)
+    return bin_word_rates
 
 
 def _plot_bars(
@@ -144,69 +92,65 @@ def _plot_bars(
     model_hub_paths: tuple[str, ...],
     value_format: str,
 ) -> None:
-    case_width = len(all_values) + BAR_GAP
+    case_width = len(all_values) + 1
     for model_index, (values, model_hub_path) in enumerate(zip(all_values, model_hub_paths)):
-        xs = [case_index * case_width + model_index - (len(all_values) - 1) / 2 for case_index in range(len(cases))]
-        ax.bar(xs, values, width=1, color=MODEL_STYLE[model_hub_path][1])
-        for x, value in zip(xs, values):
-            ax.annotate(value_format.format(value), (x, value), xytext=(0, VALUE_OFFSET), textcoords="offset points", ha="center", va="bottom", fontsize=VALUE_FONTSIZE)
-    ax.set_xticks([case_index * case_width for case_index in range(len(cases))], cases)
-    ax.set_xlim(-case_width / 2, (len(cases) - 0.5) * case_width)
-    ax.margins(y=BAR_VALUE_MARGIN)
+        xs = [case_index * case_width + model_index for case_index in range(len(cases))]
+        bars = ax.bar(xs, values, width=1, color=MODEL_STYLE[model_hub_path][1])
+        ax.bar_label(bars, fmt=value_format, padding=VALUE_OFFSET, fontsize=VALUE_FONTSIZE)
+    center = (len(all_values) - 1) / 2
+    ax.set_xticks([case_index * case_width + center for case_index in range(len(cases))], cases)
+    ax.set_xlim(center - case_width / 2, center + (len(cases) - 0.5) * case_width)
+    ax.margins(y=0.1)
 
 
-def _plot_word_positions(
+def _plot_bin_word_rates(
     ax: Axes,
-    all_word_rates: list[list[float]],
+    all_bin_word_rates: list[list[float]],
     answer_positions: list[float],
     model_hub_paths: tuple[str, ...],
-    tick_interval: int = 1000,
 ) -> None:
-    for word_rates, answer_position, model_hub_path in zip(all_word_rates, answer_positions, model_hub_paths):
+    for bin_word_rates, answer_position, model_hub_path in zip(all_bin_word_rates, answer_positions, model_hub_paths):
         color = MODEL_STYLE[model_hub_path][1]
-        ax.plot([(bin_index + 0.5) * WORD_POSITION_BIN_LEN for bin_index in range(len(word_rates))], word_rates, color=color)
-        ax.axvline(answer_position, color=color, linestyle=ANSWER_LINESTYLE, linewidth=1)
-    ax.xaxis.set_major_locator(MultipleLocator(tick_interval))
-    ax.set_xlim(0, MAX_WORD_POSITION)
-    ax.set_ylim(0, MAX_POSITION_WORD_RATE)
-
-
-def _make_answer_handle(
-    label: str,
-) -> Line2D:
-    return Line2D([], [], color="black", linestyle=ANSWER_LINESTYLE, linewidth=1, label=label)
+        ax.plot([(bin_index + 0.5) * WORD_POSITION_BIN_LEN for bin_index in range(len(bin_word_rates))], bin_word_rates, color=color)
+        ax.axvline(answer_position, color=color, linestyle="--", linewidth=1)
+    ax.xaxis.set_major_locator(MultipleLocator(1000))
+    ax.set_xlim(0, 12500)
+    ax.set_ylim(0, 13)
 
 
 def main() -> None:
     problems = load_gsm8k(is_train=False)
-    for figure_name, result_hub_paths in FIGURE_CONFIG.items():
+
+    for method, result_hub_paths in RESULT_HUB_PATHS.items():
         model_hub_paths = tuple([extract_model_hub_path(result_hub_path) for result_hub_path in result_hub_paths])
         model_name = extract_model_name(model_hub_paths[0])
+        tokenizer = AutoTokenizer.from_pretrained(model_name)
         results = load_results(result_hub_paths)
-        problem_indices, all_decodings, all_answer_positions = _find_answer_positions(results, problems, AutoTokenizer.from_pretrained(model_name))
-        median_lens = _compute_median_lens_around_answer(results, problem_indices, all_answer_positions)
-        all_word_rates = _compute_word_rates_by_position(results, problem_indices, all_decodings)
-        all_ratios, num_not_truncated_problems = _compute_ratios(results)
-        ratio_cases = ["정확도", "truncated", "repeat", f"truncated 제외 정확도\n(problem {num_not_truncated_problems}개)"]
+        not_truncated_problem_indices = [problem_index for problem_index in range(len(problems["answers"])) if not any([result["is_truncateds"][problem_index] for result in results])]
+        all_ratios = [_compute_ratios(result, not_truncated_problem_indices) for result in results]
+        problem_indices = _find_answered_problems(results, problems)
+        all_median_lens = []
+        all_bin_word_rates = []
+        for result in results:
+            reasoning_lens = [result["reasoning_lens"][problem_index] for problem_index in problem_indices]
+            answer_positions, all_word_positions = _find_answer_and_word_positions(result, problem_indices, problems["answers"], tokenizer)
+            all_median_lens.append([median(answer_positions), median([reasoning_len - answer_position for reasoning_len, answer_position in zip(reasoning_lens, answer_positions)])])
+            all_bin_word_rates.append(_compute_bin_word_rates(reasoning_lens, all_word_positions))
 
-        panel_widths = [_compute_bar_panel_width(len(ratio_cases), len(results)), _compute_bar_panel_width(len(LENGTH_CASES), len(results)), LINE_PANEL_WIDTH]
-        fig, axes = plt.subplots(1, 3, figsize=compute_figure_size(panel_widths), width_ratios=panel_widths, layout="constrained")
-        _plot_bars(axes[0], ratio_cases, all_ratios, model_hub_paths, "{:.1%}")
-        axes[0].set_ylim(0, 1)
+        case_width = 0.3 * (len(results) + 1)
+        panel_widths = [4 * case_width, 2 * case_width, 4.5]
+        fig, axes = plt.subplots(1, 3, figsize=(sum(panel_widths) + 2.7, 3.2), width_ratios=panel_widths, layout="constrained")
+        _plot_bars(axes[0], ["정확도", "truncated", "repeat", f"truncated 제외 정확도\n(problem {len(not_truncated_problem_indices)}개)"], all_ratios, model_hub_paths, "{:.1%}")
+        axes[0].set(title=f"정확도 (problem {len(problems['questions'])}개)", ylabel="problem 비율", ylim=(0, 1))
         axes[0].yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-        axes[0].set_title(f"정확도 (problem {len(problems['questions'])}개)")
-        axes[0].set_ylabel("problem 비율")
-        _plot_bars(axes[1], LENGTH_CASES, median_lens, model_hub_paths, "{:.0f}")
-        axes[1].set_title(f"reasoning 길이 (problem {len(problem_indices)}개)")
-        axes[1].set_ylabel("token 수 중앙값")
-        _plot_word_positions(axes[2], all_word_rates, [lens[0] for lens in median_lens], model_hub_paths)
-        axes[2].set_title(f"overthinking 단어 위치 (problem {len(problem_indices)}개)")
-        axes[2].set_xlabel("reasoning token 위치")
-        axes[2].set_ylabel("1000 token당 단어 수")
+        _plot_bars(axes[1], ["첫 answer 전", "첫 answer 후"], all_median_lens, model_hub_paths, "{:.0f}")
+        axes[1].set(title=f"reasoning 길이 (problem {len(problem_indices)}개)", ylabel="token 수 중앙값")
+        _plot_bin_word_rates(axes[2], all_bin_word_rates, [median_lens[0] for median_lens in all_median_lens], model_hub_paths)
+        axes[2].set(title=f"overthinking 단어 위치 (problem {len(problem_indices)}개)", xlabel="reasoning token 위치", ylabel="1000 token당 단어 수")
 
-        fig.suptitle(make_title(model_name, "정확도와 reasoning 길이, overthinking 단어 위치"))
-        add_model_legend(fig, model_hub_paths, (_make_answer_handle("첫 answer (중앙값)"),))
-        save_figure(fig, model_name, figure_name)
+        fig.suptitle(f"{model_name.split('/')[1]} GSM8K 정확도와 reasoning 길이, overthinking 단어 위치")
+        add_model_legend(fig, model_hub_paths, (Line2D([], [], color="black", linestyle="--", linewidth=1, label="첫 answer (중앙값)"),))
+        save_figure(fig, model_name, f"{method}_accuracy")
 
 
 if __name__ == "__main__":
