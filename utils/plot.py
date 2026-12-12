@@ -10,7 +10,7 @@ from matplotlib.ticker import MultipleLocator
 
 from utils.score import OVERTHINKING_WORDS
 
-MODELS = {
+MODEL_STYLE = {
     "bf16/Qwen/Qwen3.5-2B": ("BF16", "#a3a29b"),
     "nvfp4/Qwen/Qwen3.5-2B": ("NVFP4", "#eb6834"),
     "grpo/Qwen/Qwen3.5-2B/word_penalty=0.0,max_generation_len=16384,num_problems=200": ("GRPO\nword_penalty=0", "#9cc3ef"),
@@ -85,7 +85,7 @@ def plot_bars(
     case_width = len(all_values) + BAR_GAP
     for model_index, (values, model_hub_path) in enumerate(zip(all_values, model_hub_paths)):
         xs = [case_index * case_width + model_index - (len(all_values) - 1) / 2 for case_index in range(len(cases))]
-        ax.bar(xs, values, width=1, color=MODELS[model_hub_path][1])
+        ax.bar(xs, values, width=1, color=MODEL_STYLE[model_hub_path][1])
         for x, value in zip(xs, values):
             ax.annotate(value_format.format(value), (x, value), xytext=(0, VALUE_OFFSET), textcoords="offset points", ha="center", va="bottom", fontsize=VALUE_FONTSIZE)
     ax.set_xticks([case_index * case_width for case_index in range(len(cases))], cases)
@@ -107,7 +107,7 @@ def plot_words(
     for ax, (panel_title, panel_words, all_values, xlabel, unit) in zip(axes, panels):
         for model_index, (values, model_hub_path) in enumerate(zip(all_values, model_hub_paths)):
             ys = [word_index * word_width + model_index - 0.5 for word_index in range(len(panel_words))]
-            ax.barh(ys, [values.get(word, 0) for word in panel_words], height=1, color=MODELS[model_hub_path][1])
+            ax.barh(ys, [values.get(word, 0) for word in panel_words], height=1, color=MODEL_STYLE[model_hub_path][1])
         base_values, values = all_values
         for word_index, word in enumerate(panel_words):
             base_value = base_values.get(word, 0)
@@ -136,7 +136,7 @@ def plot_word_positions(
     tick_interval: int = 1000,
 ) -> None:
     for word_rates, answer_position, model_hub_path in zip(all_word_rates, answer_positions, model_hub_paths):
-        color = MODELS[model_hub_path][1]
+        color = MODEL_STYLE[model_hub_path][1]
         ax.plot([(bin_index + 0.5) * bin_len for bin_index in range(len(word_rates))], word_rates, color=color)
         ax.axvline(answer_position, color=color, linestyle=ANSWER_LINESTYLE, linewidth=1)
     ax.xaxis.set_major_locator(MultipleLocator(tick_interval))
@@ -149,7 +149,7 @@ def add_model_legend(
     model_hub_paths: tuple[str, ...],
     extra_handles: tuple[Artist, ...] = (),
 ) -> None:
-    handles = [Patch(color=MODELS[model_hub_path][1], label=MODELS[model_hub_path][0]) for model_hub_path in model_hub_paths]
+    handles = [Patch(color=MODEL_STYLE[model_hub_path][1], label=MODEL_STYLE[model_hub_path][0]) for model_hub_path in model_hub_paths]
     fig.legend(handles=handles + list(extra_handles), loc="outside lower center", ncol=len(handles) + len(extra_handles))
 
 

@@ -24,8 +24,9 @@ class Config:
 def main() -> None:
     start_time = time.perf_counter()
     config = parse(Config)
+    result_hub_paths = {seed: make_result_hub_path("gsm8k", config.model_hub_path, is_train=False, num_problems=config.num_problems, max_generation_len=config.max_generation_len, seed=seed) for seed in config.seeds}
 
-    missing_seeds = [seed for seed in config.seeds if not has_result(make_result_hub_path("gsm8k", config.model_hub_path, is_train=False, num_problems=config.num_problems, max_generation_len=config.max_generation_len, seed=seed))]
+    missing_seeds = [seed for seed in config.seeds if not has_result(result_hub_paths[seed])]
     if not missing_seeds:
         print(f"{config.model_hub_path} already evaluated")
         return
@@ -44,7 +45,7 @@ def main() -> None:
     for seed, generation in zip(missing_seeds, generations):
         result = score_generation(generation, answers)
         print(f"seed {seed} accuracy {result['accuracy']:.2%} reasoning len {mean(result['reasoning_lens']):.0f} truncated {mean(result['is_truncateds']):.2%}")
-        save_result(result, make_result_hub_path("gsm8k", config.model_hub_path, is_train=False, num_problems=config.num_problems, max_generation_len=config.max_generation_len, seed=seed))
+        save_result(result, result_hub_paths[seed])
     print(f"time {format_duration(time.perf_counter() - start_time)} memory {torch.cuda.max_memory_allocated() / 2**30:.1f}GB")
 
 

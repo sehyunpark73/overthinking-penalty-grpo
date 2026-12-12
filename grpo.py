@@ -155,7 +155,7 @@ def main() -> None:
         rewards = _compute_rewards(result, config.word_penalty, config.max_word_penalty)
         advantages = _compute_advantages(rewards, config.num_completions_per_problem)
 
-        num_completion_tokens = sum(len(ids) for ids in result["completion_ids"])
+        num_completion_tokens = sum(len(completion_ids) for completion_ids in result["completion_ids"])
         for prompt_ids, completion_ids, advantage in zip(step_prompt_ids, result["completion_ids"], advantages):
             if advantage == 0:
                 continue
