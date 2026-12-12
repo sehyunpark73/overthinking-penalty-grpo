@@ -3,13 +3,12 @@ from statistics import mean
 import time
 
 from simple_parsing import parse
-import torch
 
 from utils.dataset import GSM8K_NUM_TEST_PROBLEMS, load_gsm8k, make_gsm8k_prompt
-from utils.format import format_duration
+from utils.format import format_time_and_memory
 from utils.generate import generate
 from utils.hub import download_model, has_result, save_result
-from utils.path import extract_model_name, make_result_hub_path
+from utils.path import extract_method, extract_model_name, make_result_hub_path
 from utils.score import score_generation
 
 
@@ -38,7 +37,7 @@ def main() -> None:
     answers = problems["answers"][: config.num_problems]
     model_name = extract_model_name(config.model_hub_path)
     model_path = model_name
-    if config.model_hub_path.split("/")[0] != "bf16":
+    if extract_method(config.model_hub_path) != "bf16":
         model_path = download_model(config.model_hub_path)
     generations = generate(model_path, model_name, prompts, missing_seeds, config.max_generation_len)
 
@@ -46,7 +45,7 @@ def main() -> None:
         result = score_generation(generation, answers)
         print(f"seed {seed} accuracy {result['accuracy']:.2%} reasoning len {mean(result['reasoning_lens']):.0f} truncated {mean(result['is_truncateds']):.2%}")
         save_result(result, result_hub_paths[seed])
-    print(f"time {format_duration(time.perf_counter() - start_time)} memory {torch.cuda.max_memory_allocated() / 2**30:.1f}GB")
+    print(format_time_and_memory(start_time))
 
 
 if __name__ == "__main__":

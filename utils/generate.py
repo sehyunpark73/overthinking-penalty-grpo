@@ -10,9 +10,10 @@ from vllm.outputs import CompletionOutput, RequestOutput  # type: ignore
 from vllm.tokenizers import TokenizerLike  # type: ignore
 
 from utils.quantize import quantize_nvfp4
+from utils.tokenize import find_reasoning_end_id
 from utils.type import Generation
 
-GENERATION_CONFIG = {"Qwen/Qwen3.5-2B": {"sampling": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "presence_penalty": 1.5}, "reasoning_end": "</think>"}}
+GENERATION_CONFIG = {"Qwen/Qwen3.5-2B": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "presence_penalty": 1.5}}
 VLLM_SLEEP_LEVEL = 1
 
 
@@ -58,7 +59,7 @@ def _make_generation(
     tokenizer: TokenizerLike,
     model_name: str,
 ) -> Generation:
-    reasoning_end_id = tokenizer.convert_tokens_to_ids(GENERATION_CONFIG[model_name]["reasoning_end"])
+    reasoning_end_id = find_reasoning_end_id(model_name, tokenizer)
     generation: Generation = {"reasoning_lens": [], "is_truncateds": [], "reasonings": [], "responses": [], "completion_ids": []}
     for output in outputs:
         completion = output.outputs[0]
@@ -82,7 +83,7 @@ def generate(
     os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"
     vllm = LLM(model_path, tokenizer=model_name, dtype="bfloat16", max_model_len=max_model_len, language_model_only=True)
     messages = [[{"role": "user", "content": prompt}] for _ in seeds for prompt in prompts]
-    sampling_params = [SamplingParams(**GENERATION_CONFIG[model_name]["sampling"], max_tokens=max_generation_len, seed=seed) for seed in seeds for _ in prompts]
+    sampling_params = [SamplingParams(**GENERATION_CONFIG[model_name], max_tokens=max_generation_len, seed=seed) for seed in seeds for _ in prompts]
     outputs = vllm.chat(messages, sampling_params, use_tqdm=True, chat_template_kwargs={"enable_thinking": True})
     return [_make_generation(outputs[start : start + len(prompts)], vllm.get_tokenizer(), model_name) for start in range(0, len(outputs), len(prompts))]
 
@@ -97,7 +98,7 @@ def generate_on_policy(
     vllm.collective_rpc("reload_weights", kwargs={"weights_iterator": _make_quantized_weights(model)})
     vllm.reset_prefix_cache()
     token_prompts = [{"prompt_token_ids": prompt_ids.tolist()} for prompt_ids in all_prompt_ids]
-    sampling_params = SamplingParams(**GENERATION_CONFIG[model.name_or_path]["sampling"], max_tokens=max_generation_len)
+    sampling_params = SamplingParams(**GENERATION_CONFIG[model.name_or_path], max_tokens=max_generation_len)
     outputs = vllm.generate(token_prompts, sampling_params, use_tqdm=False)
     vllm.sleep(level=VLLM_SLEEP_LEVEL)
     return _make_generation(outputs, vllm.get_tokenizer(), model.name_or_path)

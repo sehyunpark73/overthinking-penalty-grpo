@@ -18,6 +18,12 @@ def make_result_hub_path(
     return f"{experiment_name}/{model_hub_path}/{settings_text}.json"
 
 
+def extract_method(
+    model_hub_path: str,
+) -> str:
+    return model_hub_path.split("/")[0]
+
+
 def extract_model_name(
     model_hub_path: str,
 ) -> str:

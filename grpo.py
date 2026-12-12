@@ -12,7 +12,7 @@ from torch.optim import AdamW
 from transformers import AutoTokenizer, PreTrainedModel, PreTrainedTokenizerBase, set_seed
 
 from utils.dataset import GSM8K_NUM_TRAIN_PROBLEMS, load_gsm8k, make_gsm8k_prompt
-from utils.format import format_duration
+from utils.format import format_duration, format_time_and_memory
 from utils.generate import generate_on_policy, load_vllm
 from utils.hub import has_model, save_model
 from utils.model import find_linears, load_model
@@ -38,15 +38,15 @@ class Config:
 
 
 def _load_problems(
-    tokenizer: PreTrainedTokenizerBase,
     num_problems: int,
-) -> tuple[list[Tensor], tuple[int, ...]]:
+    tokenizer: PreTrainedTokenizerBase,
+) -> tuple[list[Tensor], list[int]]:
     problems = load_gsm8k()
     problem_indices = list(range(num_problems))
     random.shuffle(problem_indices)
-    prompts, answers = zip(*[(make_gsm8k_prompt(problems["questions"][index]), problems["answers"][index]) for index in problem_indices])
-    all_prompt_ids = [tokenize_prompt(prompt, tokenizer) for prompt in prompts]
-    return all_prompt_ids, answers
+    all_prompt_ids = [tokenize_prompt(make_gsm8k_prompt(problems["questions"][problem_index]), tokenizer) for problem_index in problem_indices]
+    all_answers = [problems["answers"][problem_index] for problem_index in problem_indices]
+    return all_prompt_ids, all_answers
 
 
 def _register_quantize_ste(
@@ -137,7 +137,7 @@ def main() -> None:
     tokenizer = AutoTokenizer.from_pretrained(config.model_name)
     model = load_model(config.model_name, dtype=torch.float32)
     vllm = load_vllm(config.model_name, config.max_generation_len, config.seed)
-    all_prompt_ids, all_answers = _load_problems(tokenizer, config.num_problems)
+    all_prompt_ids, all_answers = _load_problems(config.num_problems, tokenizer)
     weights = _register_quantize_ste(model)
 
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
@@ -167,7 +167,7 @@ def main() -> None:
         optimizer.zero_grad()
 
         word_rate = WORD_RATE_TOKENS * sum(result["overthinking_word_counts"]) / sum(result["reasoning_lens"])
-        print(f"step {step + 1}/{num_steps} reward {mean(rewards):.3f} accuracy {result['accuracy']:.2%} reasoning len {mean(result['reasoning_lens']):.0f} word rate {word_rate:.2f} time {format_duration(time.perf_counter() - step_start_time)} memory {torch.cuda.max_memory_allocated() / 2**30:.1f}GB")
+        print(f"step {step + 1}/{num_steps} reward {mean(rewards):.3f} accuracy {result['accuracy']:.2%} reasoning len {mean(result['reasoning_lens']):.0f} word rate {word_rate:.2f} {format_time_and_memory(step_start_time)}")
         torch.cuda.reset_peak_memory_stats()
         if end % config.num_problems_per_checkpoint == 0 or end == config.num_problems:
             _save_checkpoint(model, make_model_hub_path("grpo", config.model_name, word_penalty=config.word_penalty, max_generation_len=config.max_generation_len, num_problems=end))
