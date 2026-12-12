@@ -32,7 +32,7 @@ class Config:
     learning_rate: float = 1e-7
     num_problems_per_step: int = 8
     num_completions_per_problem: int = 8
-    max_generation_len: int = 8192
+    max_generation_len: int = 16384
     seed: int = 0
 
 
@@ -128,7 +128,7 @@ def _save_checkpoint(
 def main() -> None:
     start_time = time.perf_counter()
     config = parse(Config)
-    model_hub_path = make_model_hub_path("grpo", config.model_name, word_penalty=config.word_penalty, num_problems=config.num_problems)
+    model_hub_path = make_model_hub_path("grpo", config.model_name, word_penalty=config.word_penalty, max_generation_len=config.max_generation_len, num_problems=config.num_problems)
 
     if has_model(model_hub_path):
         print(f"{model_hub_path} already finetuned")
@@ -179,7 +179,7 @@ def main() -> None:
         print(f"step {step + 1}/{num_steps} reward {mean(rewards):.3f} accuracy {result['accuracy']:.2%} reasoning len {mean(result['reasoning_lens']):.0f} word rate {word_rate:.2f} time {format_duration(time.perf_counter() - step_start_time)} memory {torch.cuda.max_memory_allocated() / 2**30:.1f}GB")
         torch.cuda.reset_peak_memory_stats()
         if end % config.num_problems_per_checkpoint == 0 or end == config.num_problems:
-            _save_checkpoint(model, make_model_hub_path("grpo", config.model_name, word_penalty=config.word_penalty, num_problems=end))
+            _save_checkpoint(model, make_model_hub_path("grpo", config.model_name, word_penalty=config.word_penalty, max_generation_len=config.max_generation_len, num_problems=end))
     print(f"time {format_duration(time.perf_counter() - start_time)}")
 
 
