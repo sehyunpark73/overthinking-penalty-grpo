@@ -1,6 +1,11 @@
 from typing import TypedDict
 
 
+class Problems(TypedDict):
+    questions: list[str]
+    answers: list[int]
+
+
 class Generation(TypedDict):
     reasoning_lens: list[int]
     is_truncateds: list[bool]
@@ -14,12 +19,3 @@ class Result(Generation):
     is_corrects: list[bool]
     predictions: list[float | None]
     overthinking_word_counts: list[int]
-
-
-class BranchResult(TypedDict):
-    outcome: str
-    reasoning_source: str
-    problem_index: int
-    bf16_probs: dict[str, float]
-    nvfp4_probs: dict[str, float]
-    same_top_token_ratio: float

@@ -6,18 +6,18 @@ import time
 from simple_parsing import parse
 import torch
 from torch import Tensor
+from torch.nn import Module
 from torch.nn.functional import log_softmax
 from torch.nn.utils import parametrize
 from torch.optim import AdamW
 from transformers import AutoTokenizer, PreTrainedModel, PreTrainedTokenizerBase, set_seed
 
-from utils.dataset import GSM8K_NUM_TRAIN_PROBLEMS, load_gsm8k, make_gsm8k_prompt
+from nvfp4 import quantize_nvfp4
+from utils.dataset import load_gsm8k, make_gsm8k_prompt
 from utils.format import format_duration, format_time_and_memory
 from utils.generate import generate_on_policy, load_vllm
 from utils.model import find_linears, has_model, load_model, make_model_hub_path, save_model
-from utils.quantize import QuantizeSTE, quantize_nvfp4
-from utils.score import WORD_RATE_TOKENS, score_generation
-from utils.tokenize import tokenize_prompt
+from utils.score import score_generation
 from utils.type import Result
 
 
@@ -35,14 +35,25 @@ class Config:
     seed: int = 0
 
 
-def _load_problems(
+class QuantizeSTE(Module):
+    def forward(
+        self,
+        weight: Tensor,
+    ) -> Tensor:
+        with torch.no_grad():
+            quantized_weight = quantize_nvfp4(weight)
+        return weight + (quantized_weight - weight).detach()
+
+
+def _load_prompt_ids_and_answers(
     num_problems: int,
     tokenizer: PreTrainedTokenizerBase,
 ) -> tuple[list[Tensor], list[int]]:
     problems = load_gsm8k()
     problem_indices = list(range(num_problems))
     random.shuffle(problem_indices)
-    all_prompt_ids = [tokenize_prompt(make_gsm8k_prompt(problems["questions"][problem_index]), tokenizer) for problem_index in problem_indices]
+    all_messages = [[{"role": "user", "content": make_gsm8k_prompt(problems["questions"][problem_index])}] for problem_index in problem_indices]
+    all_prompt_ids = [tokenizer.apply_chat_template(messages, add_generation_prompt=True, enable_thinking=True, return_tensors="pt")["input_ids"][0] for messages in all_messages]
     all_answers = [problems["answers"][problem_index] for problem_index in problem_indices]
     return all_prompt_ids, all_answers
 
@@ -122,26 +133,18 @@ def main() -> None:
     if has_model(model_hub_path):
         print(f"{model_hub_path} already finetuned")
         return
-    if config.num_problems % config.num_problems_per_step != 0 or config.num_problems_per_checkpoint % config.num_problems_per_step != 0:
-        raise ValueError(f"num_problems and num_problems_per_checkpoint must be multiples of num_problems_per_step {config.num_problems_per_step}")
-    if config.num_problems > GSM8K_NUM_TRAIN_PROBLEMS:
-        raise ValueError(f"num_problems must be at most {GSM8K_NUM_TRAIN_PROBLEMS}")
-    if config.num_completions_per_problem < 2:
-        raise ValueError("num_completions_per_problem must be at least 2")
-    if config.max_word_penalty >= 1:
-        raise ValueError("max_word_penalty must be less than 1")
 
     set_seed(config.seed)
     tokenizer = AutoTokenizer.from_pretrained(config.model_name)
     model = load_model(config.model_name, dtype=torch.float32)
     vllm = load_vllm(config.model_name, config.max_generation_len, config.seed)
-    all_prompt_ids, all_answers = _load_problems(config.num_problems, tokenizer)
+    all_prompt_ids, all_answers = _load_prompt_ids_and_answers(config.num_problems, tokenizer)
     weights = _register_quantize_ste(model)
-
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model.train()
     optimizer = AdamW(weights, lr=config.learning_rate, weight_decay=0)
     num_steps = config.num_problems // config.num_problems_per_step
+
     for step in range(num_steps):
         step_start_time = time.perf_counter()
         start = step * config.num_problems_per_step
@@ -164,7 +167,7 @@ def main() -> None:
         optimizer.step()
         optimizer.zero_grad()
 
-        word_rate = WORD_RATE_TOKENS * sum(result["overthinking_word_counts"]) / sum(result["reasoning_lens"])
+        word_rate = 1000 * sum(result["overthinking_word_counts"]) / sum(result["reasoning_lens"])
         print(f"step {step + 1}/{num_steps} reward {mean(rewards):.3f} accuracy {result['accuracy']:.2%} reasoning len {mean(result['reasoning_lens']):.0f} word rate {word_rate:.2f} {format_time_and_memory(step_start_time)}")
         torch.cuda.reset_peak_memory_stats()
         if end % config.num_problems_per_checkpoint == 0 or end == config.num_problems:

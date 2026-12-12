@@ -9,12 +9,12 @@ from vllm import LLM, SamplingParams  # type: ignore
 from vllm.outputs import CompletionOutput, RequestOutput  # type: ignore
 from vllm.tokenizers import TokenizerLike  # type: ignore
 
+from nvfp4 import quantize_nvfp4
 from utils.model import download_model, extract_model_name
-from utils.quantize import quantize_nvfp4
-from utils.tokenize import find_reasoning_end_id
 from utils.type import Generation
 
 GENERATION_CONFIG = {"Qwen/Qwen3.5-2B": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "presence_penalty": 1.5}}
+REASONING_END = {"Qwen/Qwen3.5-2B": "</think>"}
 VLLM_SLEEP_LEVEL = 1
 
 
@@ -48,11 +48,11 @@ def _split_completion(
     tokenizer: TokenizerLike,
     reasoning_end_id: int,
 ) -> tuple[int, str, str | None]:
-    token_ids = list(completion.token_ids)
-    if reasoning_end_id not in token_ids:
-        return len(token_ids), tokenizer.decode(token_ids, skip_special_tokens=True), None
-    reasoning_len = token_ids.index(reasoning_end_id)
-    return reasoning_len, tokenizer.decode(token_ids[:reasoning_len], skip_special_tokens=True), tokenizer.decode(token_ids[reasoning_len + 1 :], skip_special_tokens=True)
+    completion_ids = list(completion.token_ids)
+    if reasoning_end_id not in completion_ids:
+        return len(completion_ids), tokenizer.decode(completion_ids, skip_special_tokens=True), None
+    reasoning_len = completion_ids.index(reasoning_end_id)
+    return reasoning_len, tokenizer.decode(completion_ids[:reasoning_len], skip_special_tokens=True), tokenizer.decode(completion_ids[reasoning_len + 1 :], skip_special_tokens=True)
 
 
 def _make_generation(
@@ -60,7 +60,7 @@ def _make_generation(
     tokenizer: TokenizerLike,
     model_name: str,
 ) -> Generation:
-    reasoning_end_id = find_reasoning_end_id(model_name, tokenizer)
+    reasoning_end_id = tokenizer.convert_tokens_to_ids(REASONING_END[model_name])
     generation: Generation = {"reasoning_lens": [], "is_truncateds": [], "reasonings": [], "responses": [], "completion_ids": []}
     for output in outputs:
         completion = output.outputs[0]
@@ -78,14 +78,14 @@ def generate(
     prompts: list[str],
     seeds: list[int],
     max_generation_len: int,
-    max_model_len: int = 40960,
+    max_prompt_len: int = 1024,
 ) -> list[Generation]:
     os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"
     model_name = extract_model_name(model_hub_path)
-    vllm = LLM(download_model(model_hub_path), tokenizer=model_name, dtype="bfloat16", max_model_len=max_model_len, language_model_only=True)
-    messages = [[{"role": "user", "content": prompt}] for _ in seeds for prompt in prompts]
+    vllm = LLM(download_model(model_hub_path), tokenizer=model_name, dtype="bfloat16", max_model_len=max_prompt_len + max_generation_len, language_model_only=True)
+    all_messages = [[{"role": "user", "content": prompt}] for _ in seeds for prompt in prompts]
     sampling_params = [SamplingParams(**GENERATION_CONFIG[model_name], max_tokens=max_generation_len, seed=seed) for seed in seeds for _ in prompts]
-    outputs = vllm.chat(messages, sampling_params, use_tqdm=True, chat_template_kwargs={"enable_thinking": True})
+    outputs = vllm.chat(all_messages, sampling_params, use_tqdm=True, chat_template_kwargs={"enable_thinking": True})
     return [_make_generation(outputs[start : start + len(prompts)], vllm.get_tokenizer(), model_name) for start in range(0, len(outputs), len(prompts))]
 
 
