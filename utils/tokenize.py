@@ -17,4 +17,5 @@ def decode_reasoning(
     tokenizer: PreTrainedTokenizerBase,
 ) -> tuple[str, list[int]]:
     pieces = tokenizer.batch_decode([[token_id] for token_id in completion_ids[:reasoning_len]], skip_special_tokens=True)
-    return "".join(pieces), list(accumulate([len(piece) for piece in pieces]))
+    token_end_offsets = list(accumulate([len(piece) for piece in pieces]))
+    return "".join(pieces), token_end_offsets

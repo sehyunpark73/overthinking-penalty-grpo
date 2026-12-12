@@ -16,10 +16,10 @@ def compute_ratios(
     pattern_len: int = 50,
     min_repeat_count: int = 5,
 ) -> tuple[list[list[float]], int]:
-    not_truncated_indices = []
-    for index in range(len(results[0]["is_truncateds"])):
-        if not any([result["is_truncateds"][index] for result in results]):
-            not_truncated_indices.append(index)
+    not_truncated_problem_indices = []
+    for problem_index in range(len(results[0]["is_truncateds"])):
+        if not any([result["is_truncateds"][problem_index] for result in results]):
+            not_truncated_problem_indices.append(problem_index)
     all_ratios = []
     for result in results:
         is_corrects = result["is_corrects"]
@@ -31,20 +31,20 @@ def compute_ratios(
                 text = response
             repeat_count = text[:-tail_len].count(text[-tail_len : -tail_len + pattern_len])
             is_repeats.append(is_truncated and repeat_count >= min_repeat_count)
-        not_truncated_corrects = [is_corrects[index] for index in not_truncated_indices]
+        not_truncated_corrects = [is_corrects[problem_index] for problem_index in not_truncated_problem_indices]
         all_ratios.append([sum(is_corrects) / len(is_corrects), sum(is_truncateds) / len(is_truncateds), sum(is_repeats) / len(is_repeats), sum(not_truncated_corrects) / len(not_truncated_corrects)])
-    return all_ratios, len(not_truncated_indices)
+    return all_ratios, len(not_truncated_problem_indices)
 
 
 def compute_word_means(
     result: Result,
-    indices: list[int],
+    problem_indices: list[int],
 ) -> tuple[dict[str, float], dict[str, float]]:
     all_word_counts = []
-    for index in indices:
-        words = re.findall(WORD_PATTERN, result["reasonings"][index].lower())
+    for problem_index in problem_indices:
+        words = re.findall(WORD_PATTERN, result["reasonings"][problem_index].lower())
         all_word_counts.append(Counter([word for word in words if len(word) > 1 and word not in STOPWORDS]))
-    reasoning_lens = [result["reasoning_lens"][index] for index in indices]
+    reasoning_lens = [result["reasoning_lens"][problem_index] for problem_index in problem_indices]
     word_rates = {}
     for word in set().union(*all_word_counts):
         word_rates[word] = mean([word_counts[word] / reasoning_len * WORD_RATE_TOKENS for word_counts, reasoning_len in zip(all_word_counts, reasoning_lens)])
@@ -52,28 +52,28 @@ def compute_word_means(
     return word_rates, overthinking_word_means
 
 
-def compute_median_lens(
+def compute_median_lens_around_answer(
     results: list[Result],
-    indices: list[int],
+    problem_indices: list[int],
     all_answer_positions: list[list[int]],
 ) -> list[list[float]]:
     median_lens = []
     for result, answer_positions in zip(results, all_answer_positions):
-        after_lens = [result["reasoning_lens"][index] - answer_position for index, answer_position in zip(indices, answer_positions)]
+        after_lens = [result["reasoning_lens"][problem_index] - answer_position for problem_index, answer_position in zip(problem_indices, answer_positions)]
         median_lens.append([median(answer_positions), median(after_lens)])
     return median_lens
 
 
 def compute_word_rates_by_position(
     results: list[Result],
-    indices: list[int],
+    problem_indices: list[int],
     all_decodings: list[list[tuple[str, list[int]]]],
     min_num_reasonings: int = 50,
 ) -> list[list[float]]:
     all_word_rates = []
     for result, decodings in zip(results, all_decodings):
-        reasoning_lens = [result["reasoning_lens"][index] for index in indices]
-        all_bin_word_counts = [Counter([position // WORD_POSITION_BIN_LEN for position in find_word_positions(reasoning, token_ends)]) for reasoning, token_ends in decodings]
+        reasoning_lens = [result["reasoning_lens"][problem_index] for problem_index in problem_indices]
+        all_bin_word_counts = [Counter([position // WORD_POSITION_BIN_LEN for position in find_word_positions(reasoning, token_end_offsets)]) for reasoning, token_end_offsets in decodings]
         word_rates = []
         bin_index = 0
         while True:

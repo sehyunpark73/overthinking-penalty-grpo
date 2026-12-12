@@ -4,7 +4,7 @@ from transformers import AutoTokenizer
 
 from utils.dataset import load_gsm8k
 from utils.hub import load_results
-from utils.metric import WORD_POSITION_BIN_LEN, compute_median_lens, compute_ratios, compute_word_rates_by_position
+from utils.metric import WORD_POSITION_BIN_LEN, compute_median_lens_around_answer, compute_ratios, compute_word_rates_by_position
 from utils.path import extract_model_hub_path, extract_model_name
 from utils.plot import LINE_PANEL_WIDTH, add_model_legend, compute_bar_panel_width, compute_figure_size, make_answer_handle, make_title, plot_bars, plot_word_positions, save_figure
 from utils.position import find_answer_positions
@@ -30,9 +30,9 @@ def main() -> None:
         model_hub_paths = tuple([extract_model_hub_path(result_hub_path) for result_hub_path in result_hub_paths])
         model_name = extract_model_name(model_hub_paths[0])
         results = load_results(result_hub_paths)
-        indices, all_decodings, all_answer_positions = find_answer_positions(results, problems, AutoTokenizer.from_pretrained(model_name))
-        median_lens = compute_median_lens(results, indices, all_answer_positions)
-        all_word_rates = compute_word_rates_by_position(results, indices, all_decodings)
+        problem_indices, all_decodings, all_answer_positions = find_answer_positions(results, problems, AutoTokenizer.from_pretrained(model_name))
+        median_lens = compute_median_lens_around_answer(results, problem_indices, all_answer_positions)
+        all_word_rates = compute_word_rates_by_position(results, problem_indices, all_decodings)
         all_ratios, num_not_truncated_problems = compute_ratios(results)
         ratio_cases = ["정확도", "truncated", "repeat", f"truncated 제외 정확도\n(problem {num_not_truncated_problems}개)"]
 
@@ -44,10 +44,10 @@ def main() -> None:
         axes[0].set_title(f"정확도 (problem {len(problems['questions'])}개)")
         axes[0].set_ylabel("problem 비율")
         plot_bars(axes[1], LENGTH_CASES, median_lens, model_hub_paths, "{:.0f}")
-        axes[1].set_title(f"reasoning 길이 (problem {len(indices)}개)")
+        axes[1].set_title(f"reasoning 길이 (problem {len(problem_indices)}개)")
         axes[1].set_ylabel("token 수 중앙값")
         plot_word_positions(axes[2], all_word_rates, [lens[0] for lens in median_lens], model_hub_paths, WORD_POSITION_BIN_LEN)
-        axes[2].set_title(f"overthinking 단어 위치 (problem {len(indices)}개)")
+        axes[2].set_title(f"overthinking 단어 위치 (problem {len(problem_indices)}개)")
         axes[2].set_xlabel("reasoning token 위치")
         axes[2].set_ylabel("1000 token당 단어 수")
 

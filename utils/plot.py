@@ -19,14 +19,14 @@ MODEL_STYLE = {
 VALUE_FONTSIZE = 8
 VALUE_OFFSET = 3
 BAR_GAP = 1
-BAR_INCHES = 0.3
+BAR_WIDTH = 0.3
 LINE_PANEL_WIDTH = 4.5
 ANSWER_LINESTYLE = "--"
 MAX_WORD_POSITION = 12500
 MAX_POSITION_WORD_RATE = 13
-WORD_BAR_INCHES = 0.12
+WORD_BAR_HEIGHT = 0.12
 WORD_PANEL_WIDTH = 4.5
-WORD_PANEL_HEIGHT = WORD_BAR_INCHES * len(OVERTHINKING_WORDS) * (2 + BAR_GAP)
+WORD_PANEL_HEIGHT = WORD_BAR_HEIGHT * len(OVERTHINKING_WORDS) * (2 + BAR_GAP)
 PANEL_HEIGHT = 2.2
 PANEL_MARGIN = 0.9
 FIGURE_HEIGHT_MARGIN = 1.0
@@ -65,7 +65,7 @@ def compute_bar_panel_width(
     num_cases: int,
     num_models: int,
 ) -> float:
-    return BAR_INCHES * num_cases * (num_models + BAR_GAP)
+    return BAR_WIDTH * num_cases * (num_models + BAR_GAP)
 
 
 def compute_figure_size(

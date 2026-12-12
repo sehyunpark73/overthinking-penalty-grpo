@@ -16,4 +16,4 @@ def find_linears(
     model: PreTrainedModel,
 ) -> list[Linear]:
     layers = model.model.language_model.layers
-    return [submodule for submodule in layers.modules() if isinstance(submodule, Linear)]
+    return [module for module in layers.modules() if isinstance(module, Linear)]
