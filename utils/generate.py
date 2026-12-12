@@ -9,7 +9,7 @@ from vllm import LLM, SamplingParams  # type: ignore
 from vllm.outputs import CompletionOutput, RequestOutput  # type: ignore
 from vllm.tokenizers import TokenizerLike  # type: ignore
 
-from nvfp4 import quantize_nvfp4
+from utils.quantize import quantize_nvfp4
 from utils.type import Generation
 
 GENERATION_CONFIG = {"Qwen/Qwen3.5-2B": {"sampling": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "presence_penalty": 1.5}, "reasoning_end": "</think>"}}

@@ -6,19 +6,18 @@ import time
 from simple_parsing import parse
 import torch
 from torch import Tensor
-from torch.nn import Module
 from torch.nn.functional import log_softmax
 from torch.nn.utils import parametrize
 from torch.optim import AdamW
 from transformers import AutoTokenizer, PreTrainedModel, PreTrainedTokenizerBase, set_seed
 
-from nvfp4 import quantize_nvfp4
 from utils.dataset import GSM8K_NUM_TRAIN_PROBLEMS, load_gsm8k, make_gsm8k_prompt
 from utils.format import format_duration
 from utils.generate import generate_on_policy, load_vllm
 from utils.hub import has_model, save_model
 from utils.model import find_linears, load_model
 from utils.path import make_model_hub_path
+from utils.quantize import QuantizeSTE, quantize_nvfp4
 from utils.score import WORD_RATE_TOKENS, score_generation
 from utils.tokenize import tokenize_prompt
 from utils.type import Result
@@ -36,16 +35,6 @@ class Config:
     num_completions_per_problem: int = 8
     max_generation_len: int = 16384
     seed: int = 0
-
-
-class QuantizeSTE(Module):
-    def forward(
-        self,
-        weight: Tensor,
-    ) -> Tensor:
-        with torch.no_grad():
-            quantized_weight = quantize_nvfp4(weight)
-        return weight + (quantized_weight - weight).detach()
 
 
 def _load_problems(
