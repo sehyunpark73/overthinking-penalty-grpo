@@ -10,7 +10,7 @@
 #### 용어
 - BF16은 양자화하지 않은 원래 모델이다.
 - NVFP4는 NVFP4로 양자화한 모델이다.
-- GRPO는 NVFP4를 GRPO로 학습한 모델이다.
+- GRPO는 NVFP4를 overthinking 단어 하나당 penalty로 GRPO 학습한 모델이다.
 - problem은 GSM8K 샘플 하나(question, answer)다.
 - question은 GSM8K 문제 본문이고, answer는 정답 숫자다.
 - instruction은 풀이 뒤 마지막 줄에 "Answer:"로 답하라는 문장이다.
@@ -28,7 +28,7 @@
 - language model layer의 linear weight만 NVFP4로 양자화한다.
 #### 생성
 - vLLM 0.30.0으로, Qwen 권장 설정(temperature 1.0, top-p 0.95, top-k 20, presence penalty 1.5)을 따른다.
-- 최대 생성 길이는 평가 16384, 학습 8192다.
+- 최대 생성 길이는 평가와 학습 모두 16384다.
 #### 평가
 - GSM8K test 1319 problem을 zero-shot으로, seed 0에서 한 번씩 푼다.
 - prediction이 answer와 같으면 맞힌 것이다.
@@ -40,10 +40,11 @@
 - overthinking 단어 위치는 250 token 구간마다, 그 구간을 끝까지 채운 reasoning의 overthinking 단어 빈도 평균이다.
 - reasoning이 50개 미만인 구간은 그리지 않는다.
 #### 학습
-- GSM8K train 앞 800 problem을 섞어 학습하고, 200 problem마다 NVFP4로 양자화한 checkpoint를 저장한다.
+- GSM8K train 앞 200 problem을 섞어 한 번씩 학습하고, NVFP4로 양자화해 저장한다.
+  - 시간과 자원(colab)이 부족해 200 problem만 학습했다.
 - step마다 problem 8개에 completion을 8개씩 생성하고 한 번 update한다.
 - QAT로, forward는 NVFP4로 양자화한 weight를 쓰고, backward는 양자화하지 않은 원래 weight를 update한다.
-- optimizer는 AdamW, weight decay 0이다.
+- optimizer는 AdamW, weight decay 0, learning rate 1e-7이다.
 </details>
 
 #### NVFP4 reasoning 경향
@@ -62,13 +63,12 @@
 </details>
 
 #### GRPO 학습
-> NVFP4 모델에 overthinking 단어 수만큼 penalty를 주고 GRPO로 학습한다.
-
-- GRPO는 answer를 처음 쓴 뒤 reasoning을 일찍 끝낸다.
-- 그래서 overthinking 단어 수와 truncated가 크게 준다.
-- 그러나 truncated 제외 정확도가 크게 떨어진다.
-- 그래서 전체 정확도는 오히려 조금 떨어진다.
-- **따라서 overthinking 단어 penalty는 answer 뒤 확인을 줄이지만, 필요한 확인까지 줄일 수 있다.**
+> NVFP4 모델에 overthinking 단어 수만큼 penalty를 주고 GRPO로 학습한다. 비교군 GRPO word_penalty=0은 penalty 없이 같은 설정으로 학습한다.
+- GRPO word_penalty=0은 NVFP4보다 truncated가 줄고 정확도가 오른다.
+- 다만 truncated 제외 정확도는 오르지 않아, 정확도가 오른 것은 truncated가 줄어서다.
+- GRPO word_penalty=0.005는 overthinking 단어와 첫 answer 후 reasoning이 더 준다.
+- 그러나 truncated 제외 정확도까지 크게 떨어진다.
+- **따라서 penalty는 overthinking 단어와 reasoning 길이를 줄였지만, 정확도를 크게 잃었다.**
 <details><summary>그림 및 설정</summary>
 
 ![](figures/Qwen3.5-2B/grpo_words.png)
@@ -89,12 +89,8 @@ $$
 | $n_{i,j}$ | $\mathcal{C}_{i,j}$ reasoning의 overthinking 단어 수 |
 | $\lambda$ | overthinking 단어 하나당 penalty (0.005) |
 | $T$ | step의 전체 completion token 수 |
-- 200 problem checkpoint로 평가한다.
-  - 그 뒤로는 학습 정확도가 대체로 떨어진다.
-- learning rate는 1e-7이다.
-  - 1e-6이면 step 14부터 학습 정확도가 0%가 된다.
 - $\lambda$는 0.005다.
-  - 0.01이면 overthinking 단어 50개부터 penalty가 상한 0.5에 닿는데, 학습 전 NVFP4가 맞힌 completion의 29%가 50개 이상이다.
+  - 0.01이면 overthinking 단어 50개부터 penalty가 상한 0.5에 닿는데, 학습 전 NVFP4가 맞힌 completion의 32%가 50개 이상이다.
 - advantage는 표준편차로 나누지 않는다.
   - 나누면 completion 8개를 모두 맞힌 problem에서도 overthinking 단어 수 차이가 맞힘 여부만큼 크게 반영되어, 정확도보다 단어를 줄이는 쪽으로 학습될 수 있다.
 </details>
