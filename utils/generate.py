@@ -9,6 +9,7 @@ from vllm import LLM, SamplingParams  # type: ignore
 from vllm.outputs import CompletionOutput, RequestOutput  # type: ignore
 from vllm.tokenizers import TokenizerLike  # type: ignore
 
+from utils.model import download_model, extract_model_name
 from utils.quantize import quantize_nvfp4
 from utils.tokenize import find_reasoning_end_id
 from utils.type import Generation
@@ -73,15 +74,15 @@ def _make_generation(
 
 
 def generate(
-    model_path: str,
-    model_name: str,
+    model_hub_path: str,
     prompts: list[str],
     seeds: list[int],
     max_generation_len: int,
     max_model_len: int = 40960,
 ) -> list[Generation]:
     os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"
-    vllm = LLM(model_path, tokenizer=model_name, dtype="bfloat16", max_model_len=max_model_len, language_model_only=True)
+    model_name = extract_model_name(model_hub_path)
+    vllm = LLM(download_model(model_hub_path), tokenizer=model_name, dtype="bfloat16", max_model_len=max_model_len, language_model_only=True)
     messages = [[{"role": "user", "content": prompt}] for _ in seeds for prompt in prompts]
     sampling_params = [SamplingParams(**GENERATION_CONFIG[model_name], max_tokens=max_generation_len, seed=seed) for seed in seeds for _ in prompts]
     outputs = vllm.chat(messages, sampling_params, use_tqdm=True, chat_template_kwargs={"enable_thinking": True})

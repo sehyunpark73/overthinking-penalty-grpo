@@ -7,8 +7,7 @@ from simple_parsing import parse
 from utils.dataset import GSM8K_NUM_TEST_PROBLEMS, load_gsm8k, make_gsm8k_prompt
 from utils.format import format_time_and_memory
 from utils.generate import generate
-from utils.hub import download_model, has_result, save_result
-from utils.path import extract_method, extract_model_name, make_result_hub_path
+from utils.result import has_result, make_result_hub_path, save_result
 from utils.score import score_generation
 
 
@@ -29,17 +28,11 @@ def main() -> None:
     if not missing_seeds:
         print(f"{config.model_hub_path} already evaluated")
         return
-    if config.num_problems > GSM8K_NUM_TEST_PROBLEMS:
-        raise ValueError(f"num_problems must be at most {GSM8K_NUM_TEST_PROBLEMS}")
 
     problems = load_gsm8k(is_train=False)
     prompts = [make_gsm8k_prompt(question) for question in problems["questions"][: config.num_problems]]
     answers = problems["answers"][: config.num_problems]
-    model_name = extract_model_name(config.model_hub_path)
-    model_path = model_name
-    if extract_method(config.model_hub_path) != "bf16":
-        model_path = download_model(config.model_hub_path)
-    generations = generate(model_path, model_name, prompts, missing_seeds, config.max_generation_len)
+    generations = generate(config.model_hub_path, prompts, missing_seeds, config.max_generation_len)
 
     for seed, generation in zip(missing_seeds, generations):
         result = score_generation(generation, answers)

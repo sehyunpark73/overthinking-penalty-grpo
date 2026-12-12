@@ -3,11 +3,11 @@ from matplotlib.ticker import PercentFormatter
 from transformers import AutoTokenizer
 
 from utils.dataset import load_gsm8k
-from utils.hub import load_results
 from utils.metric import WORD_POSITION_BIN_LEN, compute_median_lens_around_answer, compute_ratios, compute_word_rates_by_position
-from utils.path import extract_model_hub_path, extract_model_name
+from utils.model import extract_model_name
 from utils.plot import LINE_PANEL_WIDTH, add_model_legend, compute_bar_panel_width, compute_figure_size, make_answer_handle, make_title, plot_bars, plot_word_positions, save_figure
 from utils.position import find_answer_positions
+from utils.result import extract_model_hub_path, load_results
 
 FIGURE_CONFIG = {
     "nvfp4_accuracy": (

@@ -3,9 +3,7 @@ from dataclasses import dataclass
 from simple_parsing import parse
 import torch
 
-from utils.hub import has_model, save_model
-from utils.model import find_linears, load_model
-from utils.path import make_model_hub_path
+from utils.model import find_linears, has_model, load_model, make_model_hub_path, save_model
 from utils.quantize import quantize_nvfp4
 
 
