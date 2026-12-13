@@ -52,6 +52,9 @@
 
 #### NVFP4 reasoning 경향
 > 학습 전에, BF16과 비교해 NVFP4의 reasoning 경향을 확인한다.
+
+![](figures/Qwen3.5-2B/nvfp4_words.png)
+![](figures/Qwen3.5-2B/nvfp4_accuracy.png)
 - NVFP4는 BF16보다 정확도가 떨어진다.
 - 잃은 problem의 completion은 대부분 truncated다.
 - NVFP4는 BF16과 비슷한 시점에 answer를 처음 쓴다.
@@ -59,23 +62,19 @@
 - 그 뒤 reasoning에서 overthinking 단어를 더 자주 쓴다.
 - 마무리 단어 "answer", "final"은 덜 쓴다.
 - **따라서 NVFP4는 answer를 찾은 뒤에도 확인을 끝내지 못해 truncated 되는 것일 수 있다.**
-<details><summary>그림</summary>
-
-![](figures/Qwen3.5-2B/nvfp4_words.png)
-![](figures/Qwen3.5-2B/nvfp4_accuracy.png)
-</details>
 
 #### GRPO 학습
 > NVFP4 모델에 overthinking 단어 수만큼 penalty를 주고 GRPO로 학습한다. 비교군 GRPO word_penalty=0은 penalty 없이 같은 설정으로 학습한다.
+
+![](figures/Qwen3.5-2B/grpo_words.png)
+![](figures/Qwen3.5-2B/grpo_accuracy.png)
 - GRPO word_penalty=0은 NVFP4보다 truncated가 줄고 정확도가 오른다.
 - 다만 truncated 제외 정확도는 오르지 않아, 정확도가 오른 것은 truncated가 줄어서다.
 - GRPO word_penalty=0.005는 overthinking 단어와 첫 answer 후 reasoning이 더 준다.
 - 그러나 truncated 제외 정확도까지 크게 떨어진다.
 - **따라서 penalty는 overthinking 단어와 reasoning 길이를 줄였지만, 정확도를 크게 잃었다.**
-<details><summary>그림 및 설정</summary>
+<details><summary>설정</summary>
 
-![](figures/Qwen3.5-2B/grpo_words.png)
-![](figures/Qwen3.5-2B/grpo_accuracy.png)
 $$
 \begin{aligned}&
 R_{i,j} = \begin{cases} 1 - \min(\lambda\,n_{i,j},\ 0.5) & \text{if correct} \\ 0 & \text{otherwise} \end{cases} \\&
@@ -100,11 +99,9 @@ $$
 
 #### 같은 reasoning에서 확률 비교
 > GRPO 학습이 정확도를 크게 잃어서, 다음 학습 전에 NVFP4의 reasoning이 BF16과 어디서 달라지는지 먼저 확인한다. NVFP4가 쓴 같은 reasoning을 두 모델에 넣고, 첫 answer 후 확률을 비교한다.
+
+![](figures/Qwen3.5-2B/nvfp4_branch.png)
 - 첫 answer 직후에는 두 모델이 reasoning을 끝낼 확률(\</think>)이 비슷하다.
 - 그러나 reasoning이 길어질수록 NVFP4가 reasoning을 끝낼 확률은 BF16보다 더 낮아진다.
 - overthinking 단어 확률은 NVFP4가 조금 더 높지만, 차이는 작다.
 - **따라서 NVFP4는 overthinking 단어를 줄이는 것보다 reasoning을 끝내게 하는 것이 더 중요해 보인다.**
-<details><summary>그림</summary>
-
-![](figures/Qwen3.5-2B/nvfp4_branch.png)
-</details>
