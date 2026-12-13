@@ -78,13 +78,14 @@ def generate(
     prompts: list[str],
     seeds: list[int],
     max_generation_len: int,
+    logit_bias: dict[int, float] | None = None,
     max_prompt_len: int = 1024,
 ) -> list[Generation]:
     os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"
     model_name = extract_model_name(model_hub_path)
     vllm = LLM(download_model(model_hub_path), tokenizer=model_name, dtype="bfloat16", max_model_len=max_prompt_len + max_generation_len, language_model_only=True)
     all_messages = [[{"role": "user", "content": prompt}] for _ in seeds for prompt in prompts]
-    sampling_params = [SamplingParams(**GENERATION_CONFIG[model_name], max_tokens=max_generation_len, seed=seed) for seed in seeds for _ in prompts]
+    sampling_params = [SamplingParams(**GENERATION_CONFIG[model_name], max_tokens=max_generation_len, seed=seed, logit_bias=logit_bias) for seed in seeds for _ in prompts]
     outputs = vllm.chat(all_messages, sampling_params, use_tqdm=True, chat_template_kwargs={"enable_thinking": True})
     return [_make_generation(outputs[start : start + len(prompts)], vllm.get_tokenizer(), model_name) for start in range(0, len(outputs), len(prompts))]
 
