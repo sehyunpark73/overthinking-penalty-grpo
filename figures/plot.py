@@ -16,12 +16,22 @@ RESULT_HUB_PATHS = {
         "gsm8k/grpo/Qwen/Qwen3.5-2B/word_penalty=0.0,max_generation_len=16384,num_problems=200/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
         "gsm8k/grpo/Qwen/Qwen3.5-2B/word_penalty=0.005,max_generation_len=16384,num_problems=200/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
     ),
+    "logit": (
+        "gsm8k/bf16/Qwen/Qwen3.5-2B/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
+        "logit/bf16/Qwen/Qwen3.5-2B/word_logit_penalty=1.0,reasoning_end_logit_bonus=0.0/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
+        "gsm8k/nvfp4/Qwen/Qwen3.5-2B/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
+        "logit/nvfp4/Qwen/Qwen3.5-2B/word_logit_penalty=0.0,reasoning_end_logit_bonus=1.0/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
+        "logit/nvfp4/Qwen/Qwen3.5-2B/word_logit_penalty=1.0,reasoning_end_logit_bonus=0.0/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
+    ),
 }
 MODEL_STYLE = {
     "bf16/Qwen/Qwen3.5-2B": ("BF16", "#a3a29b"),
     "nvfp4/Qwen/Qwen3.5-2B": ("NVFP4", "#eb6834"),
     "grpo/Qwen/Qwen3.5-2B/word_penalty=0.0,max_generation_len=16384,num_problems=200": ("GRPO\nword_penalty=0", "#9cc3ef"),
     "grpo/Qwen/Qwen3.5-2B/word_penalty=0.005,max_generation_len=16384,num_problems=200": ("GRPO\nword_penalty=0.005", "#2a78d6"),
+    "bf16/Qwen/Qwen3.5-2B/word_logit_penalty=1.0,reasoning_end_logit_bonus=0.0": ("BF16\nword_logit_penalty=1", "#5c5b55"),
+    "nvfp4/Qwen/Qwen3.5-2B/word_logit_penalty=0.0,reasoning_end_logit_bonus=1.0": ("NVFP4\nreasoning_end_logit_bonus=1", "#94d1b2"),
+    "nvfp4/Qwen/Qwen3.5-2B/word_logit_penalty=1.0,reasoning_end_logit_bonus=0.0": ("NVFP4\nword_logit_penalty=1", "#1f8a5b"),
 }
 VALUE_FONTSIZE = 8
 VALUE_OFFSET = 3
