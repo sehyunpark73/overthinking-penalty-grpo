@@ -72,9 +72,9 @@
 - GRPO word_penalty=0은 NVFP4보다 truncated가 줄고 정확도가 오른다.
 - 다만 truncated 제외 정확도는 오르지 않는다.
 - 즉 정확도가 오른 것은 truncated가 줄어서다.
-- GRPO word_penalty=0.005는 overthinking 단어와 첫 answer 후 reasoning이 더 준다.
-- 그러나 truncated 제외 정확도까지 크게 떨어진다.
-- **따라서 penalty를 준 모델은 overthinking 단어와 reasoning 길이가 줄었지만, 정확도를 크게 잃었다.**
+- penalty를 0.001, 0.005로 높일수록 overthinking 단어와 첫 answer 후 reasoning이 더 준다.
+- 그러나 truncated 제외 정확도도 더 떨어져, 0.001도 penalty가 없을 때보다 정확도가 낮다.
+- **따라서 penalty를 준 모델은 overthinking 단어와 reasoning 길이가 줄었지만, 약한 penalty로도 정확도를 잃었다.**
 <details><summary>설정</summary>
 
 $$
@@ -91,9 +91,9 @@ $$
 | $\mathcal{P}_i$ | problem $i$의 prompt token (chat template 적용) |
 | $\mathcal{C}_{i,j}$ | problem $i$의 $j$번째 completion token |
 | $n_{i,j}$ | $\mathcal{C}_{i,j}$ reasoning의 overthinking 단어 수 |
-| $\lambda$ | overthinking 단어 하나당 penalty (0.005) |
+| $\lambda$ | overthinking 단어 하나당 penalty (0.001, 0.005) |
 | $T$ | step의 전체 completion token 수 |
-- $\lambda$는 0.005다.
+- $\lambda$는 0.005로 정했고, 정확도를 크게 잃어 더 약한 0.001도 학습했다.
   - 0.01이면 overthinking 단어 50개부터 penalty가 상한 0.5에 닿는데, 학습 전 NVFP4가 맞힌 completion의 32%가 50개 이상이다.
 - advantage는 표준편차로 나누지 않는다.
   - 나누면 completion 8개를 모두 맞힌 problem에서도 overthinking 단어 수 차이가 맞힘 여부만큼 크게 반영되어, 정확도보다 단어를 줄이는 쪽으로 학습될 수 있다.
