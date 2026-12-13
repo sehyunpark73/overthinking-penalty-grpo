@@ -41,6 +41,7 @@
 - `</think>` 확률은 줄 시작에서, overthinking 단어 확률은 문장 시작에서 잰다.
   - format은 answer 형식을 말하는 줄이고, overthinking 단어 확률에서 뺀다.
   - 확률은 첫 answer 후 500 token 구간마다 평균 낸다.
+  - 확률은 BF16이 맞히고, question에 answer가 없는 problem에서 비교한다.
 - reasoning이 50개 미만인 구간은 그리지 않는다.
 #### 학습
 - GSM8K train 앞 200 problem을 섞어 한 번씩 학습하고, NVFP4로 양자화해 저장한다.
@@ -104,6 +105,16 @@ $$
 ![](figures/Qwen3.5-2B/nvfp4_branch.png)
 - 첫 answer 직후에는 두 모델이 reasoning을 끝낼 확률(\</think>)이 비슷하다.
 - 그러나 reasoning이 길어질수록 NVFP4가 reasoning을 끝낼 확률은 BF16보다 더 낮아진다.
+- overthinking 단어 확률은 reasoning이 길어질수록 두 모델 모두 높아진다.
 - overthinking 단어 확률은 NVFP4가 조금 더 높다.
 - 그러나 BF16과의 비율 차이는 reasoning을 끝낼 확률보다 작다.
 - **따라서 NVFP4는 overthinking 단어를 더 쓰는 것보다 reasoning을 끝내지 못하는 쪽으로 BF16과 더 크게 달라진다.**
+
+#### GRPO 학습 후 확률 비교
+> 앞에서 NVFP4는 BF16보다 reasoning을 끝낼 확률이 낮았다. 그런데 비교군인 GRPO word_penalty=0은 맞혔는지만 보상으로 주었는데도 truncated가 크게 줄었다. 이 GRPO가 reasoning을 끝낼 확률을 BF16만큼 되돌렸는지 확인한다. BF16이 쓴 같은 reasoning을 세 모델에 넣고, 첫 answer 후 확률을 비교한다.
+
+![](figures/Qwen3.5-2B/grpo_branch.png)
+- GRPO가 reasoning을 끝낼 확률은 초반에는 BF16과 비슷하다.
+- 그러나 reasoning이 길어지면 BF16보다 낮아져 NVFP4에 가까워진다.
+- GRPO의 overthinking 단어 확률은 NVFP4뿐 아니라 BF16보다도 낮다.
+- **따라서 맞혔는지만 보상으로 주면 overthinking 단어 확률은 낮아지지만, reasoning을 끝낼 확률은 일부만 돌아온다.**
