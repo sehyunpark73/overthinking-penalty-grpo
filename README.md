@@ -38,6 +38,9 @@
 - 첫 answer 위치는 그림의 모든 모델이 맞히고, question에 answer가 없고, reasoning에 answer가 있는 problem에서 찾는다.
   - question에 answer가 있으면 question을 옮겨 적을 때 위치가 잡힌다.
 - overthinking 단어 위치는 250 token 구간마다, 그 구간을 끝까지 채운 reasoning의 overthinking 단어 빈도 평균이다.
+- `</think>` 확률은 줄 시작에서, overthinking 단어 확률은 문장 시작에서 잰다.
+  - format은 answer 형식을 말하는 줄이고, overthinking 단어 확률에서 뺀다.
+  - 확률은 첫 answer 후 500 token 구간마다 평균 낸다.
 - reasoning이 50개 미만인 구간은 그리지 않는다.
 #### 학습
 - GSM8K train 앞 200 problem을 섞어 한 번씩 학습하고, NVFP4로 양자화해 저장한다.
@@ -93,4 +96,15 @@ $$
   - 0.01이면 overthinking 단어 50개부터 penalty가 상한 0.5에 닿는데, 학습 전 NVFP4가 맞힌 completion의 32%가 50개 이상이다.
 - advantage는 표준편차로 나누지 않는다.
   - 나누면 completion 8개를 모두 맞힌 problem에서도 overthinking 단어 수 차이가 맞힘 여부만큼 크게 반영되어, 정확도보다 단어를 줄이는 쪽으로 학습될 수 있다.
+</details>
+
+#### 같은 reasoning에서 확률 비교
+> GRPO 학습이 정확도를 크게 잃어서, 다음 학습 전에 NVFP4의 reasoning이 BF16과 어디서 달라지는지 먼저 확인한다. NVFP4가 쓴 같은 reasoning을 두 모델에 넣고, 첫 answer 후 확률을 비교한다.
+- 첫 answer 직후에는 두 모델이 reasoning을 끝낼 확률(\</think>)이 비슷하다.
+- 그러나 reasoning이 길어질수록 NVFP4가 reasoning을 끝낼 확률은 BF16보다 더 낮아진다.
+- overthinking 단어 확률은 NVFP4가 조금 더 높지만, 차이는 작다.
+- **따라서 NVFP4는 overthinking 단어를 줄이는 것보다 reasoning을 끝내게 하는 것이 더 중요해 보인다.**
+<details><summary>그림</summary>
+
+![](figures/Qwen3.5-2B/nvfp4_branch.png)
 </details>
