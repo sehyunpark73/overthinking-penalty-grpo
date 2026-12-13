@@ -7,15 +7,15 @@ from typing import TypedDict
 from simple_parsing import parse
 import torch
 from torch import Tensor
-from transformers import AutoTokenizer, PreTrainedModel, PreTrainedTokenizerBase
+from transformers import AutoTokenizer, PreTrainedModel
 
 from utils.dataset import GSM8K_NUM_TEST_PROBLEMS, load_gsm8k, make_gsm8k_prompt
 from utils.format import format_time_and_memory
-from utils.generate import REASONING_END
 from utils.model import download_model, extract_model_name, load_model
-from utils.position import decode_reasoning, find_answer_position, has_answer
+from utils.position import find_answer_position, has_answer
 from utils.result import extract_model_hub_path, has_result, load_results, make_result_hub_path, save_result
 from utils.score import OVERTHINKING_WORDS
+from utils.token import REASONING_END, decode_reasoning, find_word_ids
 from utils.type import Problems, Result
 
 SENTENCE_PATTERN = r"(?:^|[.?!:]\s)[\s*\-\d.)(\"'_#>]*([A-Za-z])"
@@ -58,14 +58,6 @@ def _split_problems(
         elif nvfp4_result["is_truncateds"][problem_index]:
             outcome_problem_indices["nvfp4 truncated"].append(problem_index)
     return outcome_problem_indices
-
-
-def _find_word_ids(
-    words: tuple[str, ...],
-    tokenizer: PreTrainedTokenizerBase,
-) -> list[int]:
-    pieces = tokenizer.batch_decode([[token_id] for token_id in range(len(tokenizer))])
-    return [token_id for token_id, piece in enumerate(pieces) if piece.strip(" *\"'(_").lower() in words]
 
 
 def _find_lines_after_answer(
@@ -154,7 +146,7 @@ def main() -> None:
     source_results = load_results(config.source_hub_paths)
     problems = load_gsm8k(is_train=False)
     tokenizer = AutoTokenizer.from_pretrained(model_name)
-    overthinking_word_ids = _find_word_ids(OVERTHINKING_WORDS, tokenizer)
+    overthinking_word_ids = find_word_ids(OVERTHINKING_WORDS, tokenizer)
     reasoning_end_id = tokenizer.convert_tokens_to_ids(REASONING_END[model_name])
     bf16_model, nvfp4_model = [load_model(download_model(model_hub_path)) for model_hub_path in model_hub_paths]
 

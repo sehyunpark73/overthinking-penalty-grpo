@@ -1,20 +1,7 @@
 from bisect import bisect_right
-from itertools import accumulate
 import re
 
-from transformers import PreTrainedTokenizerBase
-
 NUMBER_PATTERN = r"(?<![\d.])\d+(?:,\d{3})*(?:\.\d+)?(?!\d)"
-
-
-def decode_reasoning(
-    completion_ids: list[int],
-    reasoning_len: int,
-    tokenizer: PreTrainedTokenizerBase,
-) -> tuple[str, list[int]]:
-    pieces = tokenizer.batch_decode([[token_id] for token_id in completion_ids[:reasoning_len]], skip_special_tokens=True)
-    token_end_offsets = list(accumulate([len(piece) for piece in pieces]))
-    return "".join(pieces), token_end_offsets
 
 
 def _find_answer_offset(

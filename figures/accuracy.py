@@ -11,9 +11,10 @@ from transformers import AutoTokenizer, PreTrainedTokenizerBase
 from figures.plot import MODEL_STYLE, RESULT_HUB_PATHS, VALUE_FONTSIZE, VALUE_OFFSET, add_model_legend, save_figure
 from utils.dataset import load_gsm8k
 from utils.model import extract_model_name
-from utils.position import decode_reasoning, find_answer_position, has_answer
+from utils.position import find_answer_position, has_answer
 from utils.result import extract_model_hub_path, load_results
 from utils.score import OVERTHINKING_WORDS, WORD_PATTERN
+from utils.token import decode_reasoning
 from utils.type import Problems, Result
 
 WORD_POSITION_BIN_LEN = 250

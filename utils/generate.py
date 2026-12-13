@@ -11,10 +11,10 @@ from vllm.tokenizers import TokenizerLike  # type: ignore
 
 from nvfp4 import quantize_nvfp4
 from utils.model import download_model, extract_model_name
+from utils.token import REASONING_END
 from utils.type import Generation
 
 GENERATION_CONFIG = {"Qwen/Qwen3.5-2B": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "presence_penalty": 1.5}}
-REASONING_END = {"Qwen/Qwen3.5-2B": "</think>"}
 VLLM_SLEEP_LEVEL = 1
 
 
