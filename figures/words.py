@@ -72,7 +72,7 @@ def main() -> None:
         _plot_words(axes[2], list(OVERTHINKING_WORDS), [base_overthinking_word_means, overthinking_word_means], model_hub_paths, "회")
         axes[2].set(title="overthinking 단어", xlabel="reasoning당 횟수")
 
-        fig.suptitle(f"{model_name.split('/')[1]} GSM8K overthinking 단어 (problem {len(problem_indices)}개)")
+        fig.suptitle(f"{model_name.split('/')[1]} GSM8K 늘어난/줄어든 단어와 overthinking 단어 (problem {len(problem_indices)}개)")
         add_model_legend(fig, model_hub_paths)
         save_figure(fig, model_name, f"{method}_words")
 

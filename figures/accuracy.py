@@ -146,7 +146,7 @@ def main() -> None:
         _plot_bars(axes[1], ["첫 answer 전", "첫 answer 후"], all_median_lens, model_hub_paths, "{:.0f}")
         axes[1].set(title=f"reasoning 길이 (problem {len(problem_indices)}개)", ylabel="token 수 중앙값")
         _plot_bin_word_rates(axes[2], all_bin_word_rates, [median_lens[0] for median_lens in all_median_lens], model_hub_paths)
-        axes[2].set(title=f"overthinking 단어 위치 (problem {len(problem_indices)}개)", xlabel="reasoning token 위치", ylabel="1000 token당 단어 수")
+        axes[2].set(title=f"overthinking 단어 위치 (problem {len(problem_indices)}개)", xlabel="reasoning token 위치", ylabel="1000 token당 빈도")
 
         fig.suptitle(f"{model_name.split('/')[1]} GSM8K 정확도와 reasoning 길이, overthinking 단어 위치")
         add_model_legend(fig, model_hub_paths, (Line2D([], [], color="black", linestyle="--", linewidth=1, label="첫 answer (중앙값)"),))
