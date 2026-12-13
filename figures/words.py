@@ -14,6 +14,8 @@ from utils.type import Result
 
 STOPWORDS = {"the", "an", "is", "are", "was", "were", "be", "been", "being", "am", "it", "it's", "its", "this", "that", "that's", "these", "those", "of", "to", "in", "on", "at", "by", "with", "from", "as", "into", "for", "and", "or", "we", "me", "my", "our", "us", "you", "your", "he", "she", "they", "them", "their", "his", "her", "there", "there's", "here", "which", "what", "where", "who", "how", "has", "have", "had", "do", "does", "did", "can", "could", "would", "will"}
 
+RESULT_INDICES = {"nvfp4": (0, 1), "grpo": (2, 4)}
+
 
 def _compute_word_rates_and_means(
     result: Result,
@@ -55,10 +57,11 @@ def _plot_words(
 
 
 def main() -> None:
-    for method, result_hub_paths in RESULT_HUB_PATHS.items():
-        model_hub_paths = tuple([extract_model_hub_path(result_hub_path) for result_hub_path in result_hub_paths[-2:]])
+    for method, result_indices in RESULT_INDICES.items():
+        result_hub_paths = tuple([RESULT_HUB_PATHS[method][result_index] for result_index in result_indices])
+        model_hub_paths = tuple([extract_model_hub_path(result_hub_path) for result_hub_path in result_hub_paths])
         model_name = extract_model_name(model_hub_paths[0])
-        base_result, result = load_results(result_hub_paths[-2:])
+        base_result, result = load_results(result_hub_paths)
         problem_indices = [problem_index for problem_index in range(GSM8K_NUM_TEST_PROBLEMS) if base_result["is_corrects"][problem_index] and not result["is_truncateds"][problem_index]]
         base_word_rates, base_overthinking_word_means = _compute_word_rates_and_means(base_result, problem_indices)
         word_rates, overthinking_word_means = _compute_word_rates_and_means(result, problem_indices)
