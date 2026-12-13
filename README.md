@@ -118,3 +118,12 @@ $$
 - 그러나 reasoning이 길어지면 BF16보다 낮아져 NVFP4에 가까워진다.
 - GRPO의 overthinking 단어 확률은 NVFP4뿐 아니라 BF16보다도 낮다.
 - **따라서 맞혔는지만 보상으로 주면 overthinking 단어 확률은 낮아지지만, reasoning을 끝낼 확률은 일부만 돌아온다.**
+
+#### 생성할 때 logit 변경
+> 학습 없이 생성할 때 overthinking 단어의 logit을 1 낮추거나(word_logit_penalty=1) \</think>의 logit을 1 높여(reasoning_end_logit_bonus=1), 어느 쪽이 truncated를 줄이는지 확인한다.
+
+![](figures/Qwen3.5-2B/logit_accuracy.png)
+- NVFP4에서 \</think>의 logit을 높이면 truncated가 조금만 준다.
+- overthinking 단어의 logit을 낮추면 truncated가 절반으로 줄고, 그만큼 정확도가 오른다.
+- BF16도 overthinking 단어의 logit을 낮추면 truncated가 줄고 정확도가 오른다.
+- **따라서 같은 크기로 logit을 바꾸면, \</think>를 높이는 것보다 overthinking 단어를 낮추는 것이 truncated를 더 줄인다.**
