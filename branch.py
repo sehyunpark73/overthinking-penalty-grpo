@@ -29,14 +29,15 @@ class Config:
         "gsm8k/nvfp4/Qwen/Qwen3.5-2B/is_train=False,num_problems=1319,max_generation_len=16384,seed=0.json",
     )
     num_problems: int = GSM8K_NUM_TEST_PROBLEMS
+    bin_len: int = 500
 
 
 class BranchResult(TypedDict):
     outcome: str
     reasoning_source: str
     problem_index: int
-    bf16_probs: dict[str, float]
-    nvfp4_probs: dict[str, float]
+    bf16_probs: dict[str, list[float]]
+    nvfp4_probs: dict[str, list[float]]
     same_top_token_ratio: float
 
 
@@ -119,17 +120,22 @@ def _compute_branch_probs(
     line_positions: list[int],
     overthinking_word_ids: list[int],
     reasoning_end_id: int,
-) -> tuple[dict[str, float], Tensor]:
+    answer_position: int,
+    bin_len: int,
+) -> tuple[dict[str, list[float]], Tensor]:
     positions = torch.tensor(sentence_positions + line_positions)
     input_ids = torch.cat([prompt_ids, torch.tensor(completion_ids)])[None, :]
     logits = model(input_ids=input_ids.to(model.device), logits_to_keep=(positions + len(prompt_ids) - 1).to(model.device), use_cache=False).logits[0].float()
     sentence_probs, line_probs = logits.softmax(dim=-1).split([len(sentence_positions), len(line_positions)])
     overthinking_probs = sentence_probs[:, overthinking_word_ids].sum(dim=-1)
     is_format = torch.tensor(is_formats, device=model.device)
+    bin_indices = (positions.to(model.device) - answer_position) // bin_len
+    sentence_bin_indices, line_bin_indices = bin_indices.split([len(sentence_positions), len(line_positions)])
+    num_bins = bin_indices.max().item() + 1
     probs = {
-        "not_format_overthinking": overthinking_probs[~is_format].mean().item(),
-        "format_overthinking": overthinking_probs[is_format].mean().item(),
-        "reasoning_end": line_probs[:, reasoning_end_id].mean().item(),
+        "not_format_overthinking": [overthinking_probs[~is_format & (sentence_bin_indices == bin_index)].mean().item() for bin_index in range(num_bins)],
+        "format_overthinking": [overthinking_probs[is_format & (sentence_bin_indices == bin_index)].mean().item() for bin_index in range(num_bins)],
+        "reasoning_end": [line_probs[line_bin_indices == bin_index, reasoning_end_id].mean().item() for bin_index in range(num_bins)],
     }
     return probs, sentence_probs.argmax(dim=-1).cpu()
 
@@ -139,7 +145,7 @@ def main() -> None:
     config = parse(Config)
     model_hub_paths = [extract_model_hub_path(source_hub_path) for source_hub_path in config.source_hub_paths]
     model_name = extract_model_name(model_hub_paths[0])
-    result_hub_path = make_result_hub_path("branch", model_hub_paths[1], num_problems=config.num_problems)
+    result_hub_path = make_result_hub_path("branch", model_hub_paths[1], num_problems=config.num_problems, bin_len=config.bin_len)
 
     if has_result(result_hub_path):
         print(f"{result_hub_path} already evaluated")
@@ -167,8 +173,8 @@ def main() -> None:
 
                 messages = [{"role": "user", "content": make_gsm8k_prompt(problems["questions"][problem_index])}]
                 prompt_ids = tokenizer.apply_chat_template(messages, add_generation_prompt=True, enable_thinking=True, return_tensors="pt")["input_ids"][0]
-                bf16_probs, bf16_top_ids = _compute_branch_probs(bf16_model, prompt_ids, completion_ids, sentence_positions, is_formats, line_positions, overthinking_word_ids, reasoning_end_id)
-                nvfp4_probs, nvfp4_top_ids = _compute_branch_probs(nvfp4_model, prompt_ids, completion_ids, sentence_positions, is_formats, line_positions, overthinking_word_ids, reasoning_end_id)
+                bf16_probs, bf16_top_ids = _compute_branch_probs(bf16_model, prompt_ids, completion_ids, sentence_positions, is_formats, line_positions, overthinking_word_ids, reasoning_end_id, answer_position, config.bin_len)
+                nvfp4_probs, nvfp4_top_ids = _compute_branch_probs(nvfp4_model, prompt_ids, completion_ids, sentence_positions, is_formats, line_positions, overthinking_word_ids, reasoning_end_id, answer_position, config.bin_len)
                 same_top_token_ratio = (bf16_top_ids == nvfp4_top_ids).float().mean().item()
                 results.append({"outcome": outcome, "reasoning_source": reasoning_source, "problem_index": problem_index, "bf16_probs": bf16_probs, "nvfp4_probs": nvfp4_probs, "same_top_token_ratio": same_top_token_ratio})
             print(f"{outcome}, {reasoning_source} reasoning {format_time_and_memory(start_time)}")
